@@ -1,0 +1,3525 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>SMAfoResT — Pemantauan Hutan Indonesia</title>
+  <meta name="description" content="Dashboard SMAfoResT untuk pemantauan dan prediksi kebakaran hutan serta gambut nasional berbasis IoT, LoRaWAN, AI, citra satelit NASA, dan cuaca real-time Open-Meteo.">
+  <meta property="og:title" content="SMAfoResT — Pemantauan Hutan Indonesia">
+  <meta property="og:description" content="Pantau suhu, curah hujan, kelembapan real-time, lapisan peta satelit multi-layer, dan 24 node sensor FIRE-SENSE di 10 Taman Nasional Indonesia.">
+  <meta property="og:type" content="website">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="theme-color" content="#1d3c2f">
+
+  <!-- Inline SVG Favicon -->
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23dda132' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3 6 12h3l-4 6h14l-4-6h3z'/%3E%3Cpath d='M12 18v3'/%3E%3C/svg%3E">
+
+  <!-- Google Fonts: Inter & DM Serif Display -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=DM+Serif+Display&display=swap">
+
+  <!-- Leaflet CSS -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.min.css">
+
+  <style>
+    /* ============================
+       1. DESIGN TOKENS & THEME
+       ============================ */
+    :root {
+      --bg: #f7f9f5;
+      --card: #ffffff;
+      --ink: #142e26;
+      --ink2: #1d3c2f;
+      --mute: #5d6e68;
+      --line: #dde5df;
+      --dark: #1d3c2f;
+      --chip: #eaf1eb;
+      --accent: #dda132;
+      --ok: #3a6b54;
+      --ok-bg: #e7f2e4;
+      --warn: #b84a18;
+      --warn-bg: #fbefe2;
+      --warn-border: #ecc8a5;
+      --off: #66706c;
+      --off-bg: #eceeed;
+      --tbl-head: #f2f4ee;
+      --tbl-row-alert: #fff9f0;
+      --shadow: 0 10px 28px -10px rgba(25, 61, 48, 0.08);
+      box-sizing: border-box;
+    }
+
+    [data-theme="dark"] {
+      --bg: #0f1a15;
+      --card: #17261e;
+      --ink: #eaf1ec;
+      --ink2: #d3ddcb;
+      --mute: #9cb0a6;
+      --line: #293e33;
+      --dark: #0a1410;
+      --chip: #22382c;
+      --ok: #8fd1a6;
+      --ok-bg: #1c3627;
+      --warn: #f2a266;
+      --warn-bg: #352417;
+      --warn-border: #5a3922;
+      --off: #aeb8b3;
+      --off-bg: #25302b;
+      --tbl-head: #1f3127;
+      --tbl-row-alert: #2a2117;
+      --shadow: 0 12px 30px -10px rgba(0, 0, 0, 0.35);
+    }
+
+    * { box-sizing: border-box; }
+
+    html {
+      scroll-behavior: smooth;
+      scroll-padding-top: 84px;
+    }
+
+    body {
+      margin: 0;
+      background-color: var(--bg);
+      color: var(--ink);
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      line-height: 1.5;
+      overflow-x: hidden;
+      background-image:
+        radial-gradient(620px 520px at 0% 10%, rgba(207, 227, 211, 0.42), transparent),
+        radial-gradient(520px 460px at 100% 8%, rgba(243, 230, 201, 0.42), transparent);
+      transition: background-color 0.2s ease, color 0.2s ease;
+      padding-top: env(safe-area-inset-top, 0px);
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    [data-theme="dark"] body {
+      background-image:
+        radial-gradient(600px 480px at 0% 10%, rgba(35, 68, 52, 0.35), transparent),
+        radial-gradient(500px 420px at 100% 10%, rgba(105, 78, 30, 0.16), transparent);
+    }
+
+    /* ============================
+       2. STICKY HEADER & NAV
+       ============================ */
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 1000;
+      background: color-mix(in srgb, var(--card) 88%, transparent);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--line);
+    }
+
+    .bar {
+      max-width: 1220px;
+      margin: 0 auto;
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .logo {
+      font-weight: 800;
+      font-size: 20px;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--ink);
+      text-decoration: none;
+      letter-spacing: -0.4px;
+      flex: none;
+    }
+
+    nav {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-wrap: nowrap;
+    }
+
+    nav a {
+      padding: 8px 12px;
+      border-radius: 9px;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--mute);
+      text-decoration: none;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+
+    nav a svg { flex: none; opacity: 0.85; }
+    nav a.on svg { opacity: 1; }
+
+    nav a:hover, nav a.on {
+      background: var(--chip);
+      color: var(--ink);
+      font-weight: 600;
+    }
+
+    .badge {
+      background: var(--accent);
+      color: #173026;
+      font-size: 11px;
+      font-weight: 700;
+      border-radius: 5px;
+      padding: 1px 6px;
+      line-height: 1.4;
+      margin-left: 2px;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex: none;
+    }
+
+    .icon-btn {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      border: 1px solid var(--line);
+      background: var(--card);
+      color: var(--ink);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: 16px;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .icon-btn:hover {
+      background: var(--chip);
+      border-color: var(--accent);
+    }
+
+    /* Layar menengah / pratinjau split: rapatkan spacing agar semua menu tetap 1 baris */
+    @media (max-width: 1040px) {
+      .bar { padding: 10px 14px; gap: 8px; }
+      .logo { font-size: 18px; }
+      nav { gap: 2px; }
+      nav a { padding: 7px 8px; font-size: 12px; gap: 4px; }
+      nav a svg { width: 14px; height: 14px; }
+    }
+
+    /* Layar kecil / HP: menu tetap tampil penuh (tanpa burger) tepat di bawah logo */
+    @media (max-width: 820px) {
+      html { scroll-padding-top: 118px; }
+      .bar { flex-wrap: wrap; padding: 10px 12px; gap: 8px 10px; }
+      nav {
+        display: flex;
+        width: 100%;
+        order: 3;
+        justify-content: center;
+        flex-wrap: wrap;
+        padding-top: 8px;
+        border-top: 1px solid var(--line);
+        gap: 4px;
+      }
+      nav a { padding: 7px 10px; font-size: 12px; gap: 5px; }
+    }
+
+    @media (max-width: 480px) {
+      .bar { padding: 8px 10px; gap: 6px 8px; }
+      .logo { font-size: 17px; }
+      .icon-btn { width: 34px; height: 34px; font-size: 14px; }
+      nav { padding-top: 7px; gap: 4px; }
+      nav a { padding: 6px 8px; font-size: 11.5px; gap: 4px; }
+      nav a svg { width: 13px; height: 13px; }
+      .badge { font-size: 10px; padding: 1px 5px; }
+    }
+
+    /* ============================
+       3. LAYOUT & TYPOGRAPHY
+       ============================ */
+    main {
+      max-width: 1220px;
+      margin: 0 auto;
+      padding: 34px 20px 28px;
+    }
+
+    section.page { display: none; animation: fadeUp 0.25s ease; }
+    section.page.on { display: block; }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .eyebrow {
+      text-align: center;
+      color: #4f735e;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 1.6px;
+    }
+
+    [data-theme="dark"] .eyebrow { color: #8fc3a3; }
+
+    h1.hero {
+      font-size: clamp(32px, 5.5vw, 58px);
+      line-height: 1.1;
+      letter-spacing: -1.8px;
+      text-align: center;
+      margin: 12px 0 14px;
+    }
+
+    h1.serif {
+      font-family: 'DM Serif Display', serif;
+      font-size: clamp(34px, 5.2vw, 54px);
+      font-weight: 400;
+      text-align: center;
+      margin: 0 0 10px;
+      letter-spacing: 0.4px;
+    }
+
+    .sub {
+      text-align: center;
+      color: var(--mute);
+      max-width: 640px;
+      margin: 0 auto;
+      font-size: 15px;
+    }
+
+    /* ============================
+       4. BUTTONS & CONTROLS
+       ============================ */
+    .cta {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+      align-items: center;
+      flex-wrap: wrap;
+      margin: 26px 0 36px;
+    }
+
+    .select-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 0 12px;
+      box-shadow: var(--shadow);
+    }
+
+    select.ctrl-select {
+      border: 0;
+      background: transparent;
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 11px 4px;
+      outline: none;
+      cursor: pointer;
+      max-width: 280px;
+    }
+
+    select.ctrl-select option {
+      background: var(--card);
+      color: var(--ink);
+    }
+
+    .btn {
+      border: 1px solid transparent;
+      border-radius: 10px;
+      padding: 11px 16px;
+      font-size: 13px;
+      font-weight: 600;
+      font-family: inherit;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      text-decoration: none;
+      transition: transform 0.12s ease, opacity 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .btn:active { transform: translateY(1px); }
+    .btn-sm { padding: 7px 12px; font-size: 12px; border-radius: 8px; }
+    .btn-primary { background: var(--dark); color: #fffef9; }
+    .btn-primary:hover { opacity: 0.92; }
+    .btn-danger { background: #dc2626; color: #fff; }
+    .btn-danger:hover { background: #b91c1c; }
+    .btn-accent { background: var(--accent); color: #162e24; }
+    .btn-accent:hover { opacity: 0.92; }
+    .btn-outline { background: var(--card); color: var(--ink); border-color: var(--line); }
+    .btn-outline:hover { background: var(--chip); border-color: var(--accent); }
+    .btn-live.active { background: #15803d; color: #fff; border-color: #15803d; }
+
+    /* ============================
+       5. METRIC CARDS & CARDS
+       ============================ */
+    .grid3 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 18px;
+    }
+
+    .grid2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    @media (max-width: 560px) { .grid2 { grid-template-columns: 1fr; } }
+
+    .m {
+      border-radius: 14px;
+      padding: 18px 20px;
+      border: 1px solid var(--line);
+      box-shadow: var(--shadow);
+      background: var(--card);
+    }
+
+    .m small { font-size: 13px; font-weight: 500; display: block; }
+    .m b { display: block; font-size: clamp(32px, 4vw, 40px); font-weight: 700; line-height: 1.25; margin: 4px 0 2px; }
+    .m b span { font-size: 14px; font-weight: 500; margin-left: 5px; }
+    .m i { font-style: normal; font-size: 11.5px; opacity: 0.88; display: block; }
+
+    .m-warm { background: #fff4e8; border-color: #edcba6; color: #7e4f23; }
+    .m-warm b { color: #9a450f; }
+    .m-blue { background: #edf4ff; border-color: #bdcfee; color: #3c5980; }
+    .m-blue b { color: #1e4b94; }
+    .m-teal { background: #e9f7f4; border-color: #aedad1; color: #356861; }
+    .m-teal b { color: #12685c; }
+
+    [data-theme="dark"] .m-warm { background: #2d2116; border-color: #543920; color: #e8c7a3; }
+    [data-theme="dark"] .m-warm b { color: #f6b376; }
+    [data-theme="dark"] .m-blue { background: #162436; border-color: #2b4466; color: #a7c5ee; }
+    [data-theme="dark"] .m-blue b { color: #8bb9fa; }
+    [data-theme="dark"] .m-teal { background: #142c28; border-color: #26534b; color: #9ed7cd; }
+    [data-theme="dark"] .m-teal b { color: #6ee0cf; }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 20px;
+      box-shadow: var(--shadow);
+      margin-top: 22px;
+    }
+
+    .card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+
+    .card h3 { margin: 0; font-size: 17px; font-weight: 700; }
+    .card p.s { margin: 2px 0 0; font-size: 12px; color: var(--mute); }
+
+    /* ============================
+       6. LEAFLET MAP & TOOLBAR
+       ============================ */
+    .map-toolbar {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      background: color-mix(in srgb, var(--chip) 55%, var(--card));
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+
+    .tb-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .tb-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: var(--mute);
+      margin-right: 4px;
+    }
+
+    .pill-btn {
+      padding: 6px 11px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: var(--card);
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: all 0.14s ease;
+    }
+
+    .pill-btn:hover { border-color: var(--accent); background: var(--chip); }
+    .pill-btn.active {
+      background: var(--dark);
+      color: #fffef9;
+      border-color: var(--dark);
+      font-weight: 600;
+    }
+
+    .pill-btn input[type="checkbox"] {
+      accent-color: #2f7a53;
+      width: 13px;
+      height: 13px;
+      margin: 0;
+      cursor: pointer;
+    }
+
+    .date-input {
+      border: 1px solid var(--line);
+      background: var(--card);
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 12px;
+      border-radius: 8px;
+      padding: 5px 8px;
+      cursor: pointer;
+    }
+
+    .map-frame {
+      position: relative;
+      width: 100%;
+      height: 410px;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      background: #dce5dc;
+    }
+
+    .map-frame.tall { height: 470px; }
+    @media (max-width: 640px) {
+      .map-frame { height: 320px; }
+      .map-frame.tall { height: 360px; }
+    }
+
+    .leaflet-map-el { width: 100%; height: 100%; z-index: 1; }
+
+    .nasa-iframe-wrap {
+      display: none;
+      width: 100%;
+      height: 420px;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      background: #0d1620;
+      position: relative;
+    }
+
+    .nasa-iframe-wrap.open { display: block; }
+    .nasa-iframe-wrap iframe { width: 100%; height: 100%; border: 0; display: block; }
+
+    .iframe-note {
+      font-size: 11.5px;
+      color: var(--mute);
+      margin-top: 8px;
+      display: none;
+      background: color-mix(in srgb, var(--warn-bg) 75%, var(--card));
+      border: 1px solid var(--warn-border);
+      padding: 8px 12px;
+      border-radius: 9px;
+    }
+
+    .iframe-note.open { display: block; }
+
+    .map-legend {
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+      align-items: center;
+      font-size: 12px;
+      color: var(--mute);
+      margin-top: 12px;
+    }
+
+    .map-legend i {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      margin-right: 5px;
+      vertical-align: middle;
+    }
+
+    .sensor-marker {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      border: 2.5px solid #fff;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+      font-size: 9px;
+      font-weight: 800;
+      color: #fff;
+    }
+
+    .sensor-marker.pulse::after {
+      content: "";
+      position: absolute;
+      inset: -5px;
+      border-radius: 50%;
+      border: 2px solid #e08a2c;
+      animation: ringPulse 1.6s infinite;
+    }
+
+    @keyframes ringPulse {
+      0% { transform: scale(0.9); opacity: 0.9; }
+      100% { transform: scale(1.65); opacity: 0; }
+    }
+
+    /* ============================
+       7. TABLES & ACTIVITY FEED
+       ============================ */
+    .two {
+      display: grid;
+      grid-template-columns: 1.9fr 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+
+    @media (max-width: 900px) { .two { grid-template-columns: 1fr; } }
+
+    .tbl-tools {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+      align-items: center;
+    }
+
+    .search-input {
+      flex: 1 1 180px;
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      background: var(--bg);
+      color: var(--ink);
+      padding: 8px 12px;
+      font-size: 13px;
+      font-family: inherit;
+      outline: none;
+    }
+
+    .search-input:focus { border-color: var(--accent); }
+
+    .sc { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+      min-width: 580px;
+    }
+
+    th {
+      background: var(--tbl-head);
+      color: var(--mute);
+      font-weight: 600;
+      text-align: left;
+      padding: 9px 10px;
+      font-size: 11px;
+      user-select: none;
+      white-space: nowrap;
+    }
+
+    th.sortable { cursor: pointer; }
+    th.sortable:hover { color: var(--ink); }
+    th:first-child, td:first-child { padding-left: 12px; }
+    td { padding: 11px 10px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+    tbody tr { cursor: pointer; transition: background 0.12s ease; }
+    tbody tr:hover { background: color-mix(in srgb, var(--chip) 60%, var(--card)); }
+    tbody tr.alert-row { background: var(--tbl-row-alert); }
+
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .tag-sg { background: var(--warn-bg); color: var(--warn); }
+    .tag-nm { background: var(--ok-bg); color: var(--ok); }
+    .tag-off { background: var(--off-bg); color: var(--off); }
+
+    .act {
+      display: flex;
+      gap: 11px;
+      padding: 12px 0;
+      border-bottom: 1px solid var(--line);
+      align-items: flex-start;
+    }
+
+    .act:last-child { border-bottom: 0; }
+    .act .ic {
+      width: 32px;
+      height: 32px;
+      border-radius: 9px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      flex: none;
+      background: var(--warn-bg);
+    }
+    .act .ic.ok { background: var(--ok-bg); }
+    .act .ic.off { background: var(--off-bg); }
+    .act b { font-size: 12.5px; display: block; color: var(--ink); }
+    .act small { font-size: 11.5px; color: var(--mute); display: block; }
+    .act time { margin-left: auto; font-size: 10.5px; color: var(--mute); white-space: nowrap; }
+
+    /* ============================
+       8. FIRE-SENSE SECTION (FIGMA)
+       ============================ */
+    .hd {
+      font-family: 'DM Serif Display', serif;
+      font-size: clamp(28px, 4.8vw, 50px);
+      letter-spacing: 1.5px;
+      text-align: center;
+      margin: 48px 0 4px;
+      color: var(--ink);
+    }
+
+    .or {
+      text-align: center;
+      color: #e18300;
+      font-weight: 700;
+      letter-spacing: 0.8px;
+      margin: 0 0 28px;
+    }
+
+    .fs {
+      display: grid;
+      grid-template-columns: 1.45fr 0.95fr;
+      gap: 22px;
+      align-items: start;
+    }
+
+    @media (max-width: 1020px) { .fs { grid-template-columns: 1fr; } }
+
+    .fs-panel {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 24px;
+      box-shadow: var(--shadow);
+    }
+
+    .fs-brand {
+      font-family: 'DM Serif Display', serif;
+      font-size: clamp(26px, 3vw, 34px);
+      color: #e68a00;
+      letter-spacing: 0.5px;
+      margin: 0 0 12px;
+      line-height: 1.1;
+    }
+
+    .fs-inner {
+      display: grid;
+      grid-template-columns: 265px 1fr;
+      gap: 18px;
+      align-items: stretch;
+    }
+
+    .fs-visual {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .fs-visual svg { width: 265px; height: 396px; display: block; }
+    .fs-photo {
+      width: 100%;
+      max-height: 396px;
+      object-fit: contain;
+      border-radius: 12px;
+      display: none;
+      margin: 0 auto;
+    }
+
+    .svg-part { cursor: pointer; transition: opacity 0.2s ease, filter 0.2s ease; }
+    .svg-part:hover, .svg-part.active { filter: drop-shadow(0 0 7px rgba(221, 161, 50, 0.9)); }
+
+    .comp-list {
+      display: grid;
+      grid-template-rows: repeat(4, 1fr);
+      height: 396px;
+      gap: 0;
+    }
+
+    .comp-item {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      border-radius: 12px;
+      padding: 8px 14px;
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+
+    .comp-item:hover, .comp-item.active {
+      border-color: var(--accent);
+      background: color-mix(in srgb, var(--chip) 65%, var(--card));
+    }
+
+    .comp-item b { color: #2b643b; font-size: 16.5px; display: flex; align-items: center; gap: 8px; }
+    [data-theme="dark"] .comp-item b { color: #8fd19c; }
+    .comp-item .mob-num {
+      display: none;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: #cb5019;
+      color: #fff;
+      font-size: 12px;
+      font-weight: 700;
+      align-items: center;
+      justify-content: center;
+      flex: none;
+    }
+    .comp-item p { margin: 3px 0 0; font-size: 13px; color: var(--mute); line-height: 1.4; }
+
+    .fs-controls {
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px solid var(--line);
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .fs-controls small { font-size: 11px; color: var(--mute); line-height: 1.4; }
+
+    @media (max-width: 680px) {
+      .fs-inner { grid-template-columns: 1fr; }
+      .fs-visual svg { width: 100%; max-width: 265px; height: auto; }
+      .comp-list { height: auto; grid-template-rows: auto; gap: 8px; }
+      .comp-item { border-color: var(--line); padding: 11px 14px; }
+      .comp-item .mob-num { display: inline-flex; }
+    }
+
+    .warn {
+      background: var(--warn-bg);
+      border: 1px solid var(--warn-border);
+      border-left: 4px solid var(--warn);
+      border-radius: 12px;
+      padding: 14px 18px;
+      margin-top: 20px;
+      color: var(--warn);
+    }
+
+    .warn b { display: block; font-size: 14px; }
+    .warn span { font-size: 12.5px; color: var(--ink); opacity: 0.88; }
+    .rec-box { border-left-width: 1px; margin-top: 14px; }
+    .rec-box b { font-size: 12px; color: var(--ink2); margin-bottom: 2px; }
+
+    /* Interactive AI Chart */
+    .chart-wrap { position: relative; max-width: 720px; margin-top: 10px; }
+    .chart-tooltip {
+      position: absolute;
+      pointer-events: none;
+      background: var(--dark);
+      color: #fffef9;
+      padding: 6px 10px;
+      border-radius: 8px;
+      font-size: 11.5px;
+      font-weight: 600;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
+      transform: translate(-50%, -115%);
+      white-space: nowrap;
+      opacity: 0;
+      transition: opacity 0.12s ease;
+      z-index: 10;
+    }
+
+    /* ============================
+       9. INFORMASI & PARKS
+       ============================ */
+    .info-box {
+      max-width: 880px;
+      margin: 18px auto 26px;
+      font-size: 15.5px;
+      line-height: 1.8;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 26px;
+      box-shadow: var(--shadow);
+    }
+
+    .island-filters {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      margin: 0 0 22px;
+    }
+
+    .park-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      gap: 18px;
+    }
+
+    .park-card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 20px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      transition: transform 0.18s ease, border-color 0.18s ease;
+    }
+
+    .park-card:hover { transform: translateY(-3px); border-color: var(--accent); }
+    .park-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+    .park-card h4 { margin: 0; font-size: 16.5px; color: var(--ink); }
+    .park-meta { font-size: 12px; color: var(--mute); display: flex; flex-wrap: wrap; gap: 6px 12px; }
+    .park-card p { margin: 0; font-size: 13px; color: var(--mute); line-height: 1.55; flex: 1; }
+    .park-foot { margin-top: 6px; padding-top: 10px; border-top: 1px solid var(--line); display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+    /* ============================
+       10. OUR TIM (FIGMA 1-3-2)
+       ============================ */
+    .big {
+      font-size: clamp(46px, 9vw, 108px);
+      font-weight: 800;
+      text-align: center;
+      margin: 0;
+      letter-spacing: -2px;
+      line-height: 1;
+    }
+
+    .tm-showcase {
+      margin-top: 30px;
+      display: flex;
+      flex-direction: column;
+      gap: 32px;
+    }
+
+    .tm-row-1 {
+      display: grid;
+      grid-template-columns: 1fr minmax(240px, 290px) 1fr;
+      gap: 24px;
+      align-items: center;
+    }
+
+    .tm-row-2 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(220px, 290px));
+      gap: 28px;
+      justify-content: center;
+    }
+
+    .tm-row-3 {
+      display: grid;
+      grid-template-columns: 1fr minmax(220px, 290px) minmax(220px, 290px) 1fr;
+      gap: 28px;
+      align-items: center;
+    }
+
+    .tm-deco {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      opacity: 0.94;
+    }
+
+    .tm-pill {
+      display: inline-block;
+      padding: 6px 18px;
+      border-radius: 999px;
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 1.4px;
+      text-transform: uppercase;
+    }
+
+    .tm-pill-green { background: #d6e4da; color: #365c44; }
+    .tm-pill-sand { background: #e8e4cf; color: #5b6243; }
+    [data-theme="dark"] .tm-pill-green { background: #21382a; color: #9fd1ad; }
+    [data-theme="dark"] .tm-pill-sand { background: #333223; color: #d6cfa1; }
+
+    .person {
+      border-radius: 92px;
+      background: #e7e9e6;
+      border: 1px solid var(--line);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      padding: 26px 20px 24px;
+      box-shadow: var(--shadow);
+      min-height: 332px;
+      transition: transform 0.2s ease, border-color 0.2s ease;
+    }
+
+    [data-theme="dark"] .person {
+      background: color-mix(in srgb, var(--chip) 76%, var(--card));
+    }
+
+    .person:hover { transform: translateY(-4px); border-color: var(--accent); }
+
+    .pfp-wrap {
+      width: 174px;
+      height: 210px;
+      border-radius: 62px 62px 18px 18px;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 14px;
+      background: transparent;
+    }
+
+    .pfp {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      object-position: bottom center;
+      display: block;
+    }
+
+    .person .av {
+      width: 118px;
+      height: 118px;
+      border-radius: 50%;
+      background: var(--dark);
+      color: #f4ca76;
+      font-size: 38px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+    }
+
+    .person .nm { font-size: 13px; font-weight: 800; color: var(--ink); letter-spacing: 0.2px; line-height: 1.3; }
+    .person .rl { font-size: 11px; color: #527460; margin-top: 4px; letter-spacing: 1px; font-weight: 700; }
+    [data-theme="dark"] .person .rl { color: #9ec9ac; }
+
+    .tm-hint {
+      max-width: 680px;
+      margin: 26px auto 0;
+      text-align: center;
+      font-size: 12px;
+      color: var(--mute);
+      background: var(--card);
+      border: 1px dashed var(--line);
+      border-radius: 12px;
+      padding: 12px 16px;
+      line-height: 1.6;
+    }
+
+    @media (max-width: 960px) {
+      .tm-row-1 { grid-template-columns: 1fr; justify-items: center; }
+      .tm-row-2 { grid-template-columns: repeat(auto-fit, minmax(230px, 290px)); }
+      .tm-row-3 { grid-template-columns: repeat(auto-fit, minmax(230px, 290px)); justify-content: center; }
+      .tm-deco { display: none; }
+      .person { width: 100%; max-width: 290px; }
+    }
+
+    /* ============================
+       11. DARK BANNER & FOOTER
+       ============================ */
+    .dk {
+      background: var(--dark);
+      color: #fffef9;
+      border-radius: 16px;
+      padding: 30px;
+      margin-top: 48px;
+      display: grid;
+      grid-template-columns: 1.4fr 1fr 1fr;
+      gap: 24px;
+      font-size: 13px;
+    }
+
+    @media (max-width: 760px) { .dk { grid-template-columns: 1fr; } }
+    .dk h4 { margin: 0 0 8px; font: 600 10.5px 'Inter', sans-serif; letter-spacing: 1.5px; color: #d3ddcb; }
+    .dk .sr { font: 26px 'DM Serif Display', serif; }
+    .dk p { margin: 5px 0; color: #c8d4c1; font-size: 12.5px; }
+
+    .dk-btn {
+      background: rgba(255, 255, 255, 0.1);
+      color: #fffef9;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: 8px;
+      padding: 7px 13px;
+      font-size: 12.5px;
+      font-weight: 600;
+      font-family: inherit;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 6px;
+      transition: background 0.15s ease;
+    }
+
+    .dk-btn:hover { background: rgba(255, 255, 255, 0.18); }
+
+    footer {
+      max-width: 1220px;
+      margin: 0 auto;
+      padding: 12px 20px 32px;
+      font-size: 11px;
+      color: var(--mute);
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    /* ============================
+       12. MODALS & TOAST
+       ============================ */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 2000;
+      background: rgba(8, 20, 15, 0.56);
+      backdrop-filter: blur(4px);
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .modal-backdrop.open { display: flex; }
+
+    .modal {
+      background: var(--card);
+      color: var(--ink);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 24px;
+      width: 100%;
+      max-width: 500px;
+      max-height: 90vh;
+      overflow-y: auto;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+    }
+
+    .modal-stats {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin: 14px 0;
+    }
+
+    .ms-item {
+      background: var(--bg);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+
+    .ms-item small { display: block; font-size: 11px; color: var(--mute); }
+    .ms-item b { font-size: 18px; color: var(--ink); }
+
+    .settings-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 0;
+      border-bottom: 1px solid var(--line);
+      font-size: 13px;
+    }
+
+    .settings-row:last-of-type { border-bottom: 0; }
+    .settings-row small { display: block; color: var(--mute); font-size: 11.5px; }
+
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 24px;
+      transform: translateX(-50%) translateY(20px);
+      z-index: 3000;
+      background: var(--dark);
+      color: #fffef9;
+      padding: 11px 18px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 500;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.25);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      max-width: 92vw;
+      text-align: center;
+    }
+
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    /* ============================
+       13. POLISHED ANIMATIONS
+       ============================ */
+    /* Ambient drifting background glow */
+    body::before {
+      content: "";
+      position: fixed;
+      inset: -12%;
+      z-index: 0;
+      pointer-events: none;
+      background:
+        radial-gradient(560px 460px at 14% 22%, rgba(168, 212, 180, 0.28), transparent 65%),
+        radial-gradient(520px 440px at 86% 18%, rgba(235, 206, 138, 0.24), transparent 65%),
+        radial-gradient(480px 400px at 50% 82%, rgba(152, 204, 172, 0.18), transparent 70%);
+      animation: ambientDrift 18s ease-in-out infinite alternate;
+    }
+
+    [data-theme="dark"] body::before {
+      background:
+        radial-gradient(560px 460px at 14% 22%, rgba(56, 118, 84, 0.24), transparent 65%),
+        radial-gradient(520px 440px at 86% 18%, rgba(182, 136, 48, 0.14), transparent 65%),
+        radial-gradient(480px 400px at 50% 82%, rgba(44, 96, 70, 0.16), transparent 70%);
+    }
+
+    main, footer { position: relative; z-index: 1; }
+
+    @keyframes ambientDrift {
+      0% { transform: translate3d(0, 0, 0) scale(1); }
+      50% { transform: translate3d(18px, -14px, 0) scale(1.04); }
+      100% { transform: translate3d(-14px, 16px, 0) scale(1.02); }
+    }
+
+    /* Scroll progress bar along bottom edge of sticky header */
+    .scroll-progress {
+      position: absolute;
+      left: 0;
+      bottom: -1px;
+      height: 2.5px;
+      width: 0%;
+      background: linear-gradient(90deg, #3a6b54, #dda132, #e08a2c);
+      transition: width 0.08s linear;
+      pointer-events: none;
+    }
+
+    /* Logo tree micro-interaction */
+    .logo svg { transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1); }
+    .logo:hover svg { transform: scale(1.14) rotate(-5deg); }
+
+    /* Hero staggered entrance on #ringkasan */
+    section#ringkasan.on .eyebrow { animation: riseIn 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.02s both; }
+    section#ringkasan.on h1.hero { animation: riseIn 0.65s cubic-bezier(0.22, 1, 0.36, 1) 0.1s both; }
+    section#ringkasan.on .sub { animation: riseIn 0.6s cubic-bezier(0.22, 1, 0.36, 1) 0.18s both; }
+    section#ringkasan.on .cta { animation: riseIn 0.6s cubic-bezier(0.22, 1, 0.36, 1) 0.25s both; }
+    section#ringkasan.on .grid3 .m:nth-child(1) { animation: riseIn 0.6s cubic-bezier(0.22, 1, 0.36, 1) 0.3s both; }
+    section#ringkasan.on .grid3 .m:nth-child(2) { animation: riseIn 0.6s cubic-bezier(0.22, 1, 0.36, 1) 0.38s both; }
+    section#ringkasan.on .grid3 .m:nth-child(3) { animation: riseIn 0.6s cubic-bezier(0.22, 1, 0.36, 1) 0.46s both; }
+
+    @keyframes riseIn {
+      from { opacity: 0; transform: translateY(16px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Metric card hover lift */
+    .m {
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease, border-color 0.22s ease;
+    }
+    .m:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 18px 34px -12px rgba(25, 61, 48, 0.16);
+    }
+
+    /* Subtle button light sheen */
+    .btn-primary, .btn-danger, .btn-accent {
+      position: relative;
+      overflow: hidden;
+    }
+    .btn-primary::after, .btn-danger::after, .btn-accent::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      transform: translateX(-120%) skewX(-18deg);
+      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.26), transparent);
+      transition: transform 0.55s ease;
+      pointer-events: none;
+    }
+    .btn-primary:hover::after, .btn-danger:hover::after, .btn-accent:hover::after {
+      transform: translateX(120%) skewX(-18deg);
+    }
+
+    /* Pulsing ring for active Live Sim button */
+    .btn-live.active {
+      animation: liveBtnGlow 1.9s ease-in-out infinite;
+    }
+    @keyframes liveBtnGlow {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(21, 128, 61, 0.45); }
+      50% { box-shadow: 0 0 0 7px rgba(21, 128, 61, 0); }
+    }
+
+    /* Alert badge pulse when active alerts > 0 */
+    .badge.alert-pulse {
+      animation: badgePulse 2s ease-in-out infinite;
+    }
+    @keyframes badgePulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(221, 161, 50, 0.65); }
+      50% { box-shadow: 0 0 0 6px rgba(221, 161, 50, 0); }
+    }
+
+    /* Alert banner accent shimmer */
+    .warn.is-alert {
+      position: relative;
+      overflow: hidden;
+    }
+    .warn.is-alert::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(90deg, transparent, rgba(224, 138, 44, 0.1), transparent);
+      transform: translateX(-100%);
+      animation: alertSweep 4.5s ease-in-out infinite;
+      pointer-events: none;
+    }
+    @keyframes alertSweep {
+      0% { transform: translateX(-100%); }
+      55%, 100% { transform: translateX(100%); }
+    }
+
+    /* Activity row gentle slide-in */
+    .act {
+      animation: actSlide 0.38s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    @keyframes actSlide {
+      from { opacity: 0; transform: translateX(-10px); }
+      to { opacity: 1; transform: translateX(0); }
+    }
+
+    /* Table row hover highlight bar */
+    tbody tr td:first-child { border-left: 3px solid transparent; transition: border-color 0.16s ease; }
+    tbody tr:hover td:first-child { border-left-color: var(--accent); }
+    tbody tr.alert-row td:first-child { border-left-color: var(--warn); }
+
+    /* LoRa status live dot */
+    .lora-dot {
+      display: inline-block;
+      color: #6ee79c;
+      margin-right: 4px;
+      animation: loraPing 2s ease-in-out infinite;
+    }
+    @keyframes loraPing {
+      0%, 100% { opacity: 1; text-shadow: 0 0 8px rgba(110, 231, 156, 0.9); }
+      50% { opacity: 0.45; text-shadow: 0 0 0 transparent; }
+    }
+
+    /* FIRE-SENSE hardware SVG animations */
+    .wire-flow {
+      stroke-dasharray: 6 6;
+      animation: wireFlow 1.4s linear infinite;
+    }
+    @keyframes wireFlow {
+      from { stroke-dashoffset: 24; }
+      to { stroke-dashoffset: 0; }
+    }
+
+    .solar-glint {
+      animation: solarSweep 5.5s ease-in-out infinite;
+    }
+    @keyframes solarSweep {
+      0% { transform: translateX(-140px); opacity: 0; }
+      18% { opacity: 1; }
+      50% { transform: translateX(220px); opacity: 0; }
+      100% { transform: translateX(220px); opacity: 0; }
+    }
+
+    .pcb-led {
+      animation: ledBlink 1.8s ease-in-out infinite;
+      transform-box: fill-box;
+      transform-origin: center;
+    }
+    @keyframes ledBlink {
+      0%, 100% { opacity: 1; filter: drop-shadow(0 0 4px #7dffb2); transform: scale(1.1); }
+      50% { opacity: 0.28; filter: none; transform: scale(0.85); }
+    }
+
+    .lora-wave {
+      transform-box: fill-box;
+      transform-origin: center bottom;
+      animation: waveEmit 2.2s ease-out infinite;
+    }
+    .lora-wave.w2 { animation-delay: 0.55s; }
+    @keyframes waveEmit {
+      0% { opacity: 0; transform: translateY(3px) scale(0.88); }
+      35% { opacity: 0.95; }
+      100% { opacity: 0; transform: translateY(-5px) scale(1.14); }
+    }
+
+    .lora-tip {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: tipGlow 2.2s ease-in-out infinite;
+    }
+    @keyframes tipGlow {
+      0%, 100% { filter: drop-shadow(0 0 4px rgba(207, 87, 31, 0.85)); }
+      50% { filter: none; }
+    }
+
+    /* AI Risk Chart draw & hover dot */
+    .risk-area-fade {
+      animation: areaFade 0.85s ease both;
+    }
+    @keyframes areaFade {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    .risk-dot {
+      transform-box: fill-box;
+      transform-origin: center;
+      transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1), fill 0.16s ease;
+    }
+    .risk-dot:hover {
+      transform: scale(1.45);
+      fill: #bd501e;
+    }
+
+    /* OUR TIM botanical sway & mini sensor waves */
+    .leaf-sway {
+      transform-box: fill-box;
+      transform-origin: bottom center;
+      animation: leafSway 5.5s ease-in-out infinite;
+    }
+    .leaf-sway-alt {
+      transform-box: fill-box;
+      transform-origin: bottom center;
+      animation: leafSway 6.6s ease-in-out infinite reverse;
+    }
+    @keyframes leafSway {
+      0%, 100% { transform: rotate(-2.2deg); }
+      50% { transform: rotate(2.6deg); }
+    }
+
+    .mini-wave {
+      transform-box: fill-box;
+      transform-origin: center bottom;
+      animation: waveEmit 2.4s ease-out infinite;
+    }
+    .mini-wave.w2 { animation-delay: 0.6s; }
+
+    /* Team photo/avatar subtle zoom on hover */
+    .pfp-wrap .pfp, .pfp-wrap .av {
+      transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .person:hover .pfp-wrap .pfp,
+    .person:hover .pfp-wrap .av {
+      transform: scale(1.06);
+    }
+
+    /* Scroll reveal states (uses animation so hover transforms stay clean) */
+    .rv-wait { opacity: 0; transform: translateY(18px); }
+    .rv-go { animation: riseIn 0.6s cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+    /* Smooth modal pop-in */
+    .modal-backdrop.open { animation: backdropFade 0.2s ease both; }
+    .modal-backdrop.open .modal { animation: modalPop 0.28s cubic-bezier(0.22, 1, 0.36, 1) both; }
+    @keyframes backdropFade {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    @keyframes modalPop {
+      from { opacity: 0; transform: translateY(14px) scale(0.95); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    /* Accessibility: disable decorative animations if user prefers reduced motion */
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+      .rv-wait { opacity: 1 !important; transform: none !important; }
+    }
+
+    /* Print styling for PDF Export */
+    @media print {
+      header, .cta, .dk, footer, .map-toolbar, .tbl-tools, .export-actions, .tm-hint, .fs-controls, .scroll-progress, body::before { display: none !important; }
+      .rv-wait { opacity: 1 !important; transform: none !important; }
+      body { background: #fff !important; color: #000 !important; }
+      .card, .m { box-shadow: none !important; border: 1px solid #ccc !important; break-inside: avoid; }
+      section.page { display: none !important; }
+      section.page#laporan { display: block !important; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ============================
+       HEADER NAVIGATION (FIGMA ORDER)
+       ============================ -->
+  <header>
+    <div class="bar">
+      <a class="logo" href="#ringkasan">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#dda132" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 3 6 12h3l-4 6h14l-4-6h3z"/>
+          <path d="M12 18v3"/>
+        </svg>
+        SMAfoResT
+      </a>
+
+      <nav id="nav" aria-label="Navigasi utama">
+        <a href="#ringkasan" data-p="ringkasan">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+          Ringkasan
+        </a>
+        <a href="#peta" data-p="peta">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18l-6 3V6l6-3 6 3 6-3v15l-6 3-6-3z"/><path d="M9 3v15M15 6v15"/></svg>
+          Peta monitoring
+        </a>
+        <a href="#informasi" data-p="informasi">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
+          Informasi
+        </a>
+        <a href="#tim" data-p="tim">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 19a6.5 6.5 0 0 1 13 0"/><circle cx="17" cy="9" r="2.5"/><path d="M16.5 14a5 5 0 0 1 5 5"/></svg>
+          Our tim
+        </a>
+        <a href="#peta" id="navAlertLink">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+          Peringatan<span class="badge" id="alertBadge">0</span>
+        </a>
+        <a href="#laporan" data-p="laporan">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h6"/></svg>
+          Laporan
+        </a>
+      </nav>
+
+      <div class="header-actions">
+        <button type="button" class="icon-btn" id="themeToggle" title="Ganti mode terang / gelap" aria-label="Ganti tema">🌙</button>
+      </div>
+    </div>
+    <div class="scroll-progress" id="scrollProgress" aria-hidden="true"></div>
+  </header>
+
+  <main>
+    <!-- ============================
+         1. HALAMAN RINGKASAN
+         ============================ -->
+    <section class="page" id="ringkasan">
+      <div class="eyebrow">PANTAU HARI INI, LINDUNGI ESOK.</div>
+      <h1 class="hero">Hutan terpantau.<br>Risiko terkendali.</h1>
+      <p class="sub">Pemantauan &amp; prediksi kebakaran hutan serta gambut nasional berbasis IoT, AI, satelit NASA, dan cuaca real-time Open-Meteo.</p>
+
+      <div class="cta">
+        <div class="select-wrap" title="Pilih wilayah pemantauan">
+          <span aria-hidden="true">📍</span>
+          <select class="ctrl-select" id="regionSelect" aria-label="Pilih wilayah hutan Indonesia"></select>
+        </div>
+        <button type="button" class="btn btn-outline btn-live" id="liveSimBtn">▶ Live Sim</button>
+        <button type="button" class="btn btn-outline" id="refreshWeatherBtn">↻ Segarkan Cuaca</button>
+        <button type="button" class="btn btn-danger" id="quickDownloadBtn">⬇ Unduh laporan</button>
+      </div>
+
+      <!-- Weather Metric Cards (Open-Meteo Real Data) -->
+      <div class="grid3">
+        <div class="m m-warm">
+          <small id="lblSuhu">Suhu rata-rata nasional</small>
+          <b id="valSuhu">—<span>°C</span></b>
+          <i id="subSuhu">● Mengambil data Open-Meteo…</i>
+        </div>
+        <div class="m m-blue">
+          <small id="lblHujan">Potensi curah hujan harian</small>
+          <b id="valHujan">—<span>mm/hari</span></b>
+          <i id="subHujan">● Mengambil data Open-Meteo…</i>
+        </div>
+        <div class="m m-teal">
+          <small id="lblLembap">Tingkat kelembapan udara</small>
+          <b id="valLembap">—<span>%</span></b>
+          <i id="subLembap">● Mengambil data Open-Meteo…</i>
+        </div>
+      </div>
+
+      <!-- Satellite Map Card (Summary) -->
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h3>Peta satelit nasional pemantauan</h3>
+            <p class="s" id="summaryMapSub">24 node FIRE-SENSE lintas 10 Taman Nasional di Indonesia</p>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-outline btn-sm" id="toggleIframeBtn">🛰 Coba Tampilkan Iframe NASA</button>
+            <a class="btn btn-accent btn-sm nasa-link" target="_blank" rel="noopener noreferrer" href="#">Buka NASA Worldview ↗</a>
+          </div>
+        </div>
+
+        <div class="map-toolbar" id="toolbarSummary"></div>
+
+        <div class="map-frame" id="mapSummaryWrap">
+          <div id="mapSummary" class="leaflet-map-el"></div>
+        </div>
+
+        <div class="nasa-iframe-wrap" id="nasaIframeWrap">
+          <iframe id="nasaIframe" title="NASA Worldview Embedded Map" referrerpolicy="no-referrer"></iframe>
+        </div>
+        <div class="iframe-note" id="iframeNote">
+          <strong>Catatan:</strong> Beberapa browser dan server NASA Worldview memblokir tampilan langsung di dalam <em>iframe</em> karena kebijakan keamanan (<code>X-Frame-Options</code>). Jika layar hitam/kosong, gunakan peta satelit interaktif di atas (termasuk layer <strong>NASA MODIS</strong> &amp; <strong>Titik Panas NASA VIIRS</strong>) atau klik <strong>Buka NASA Worldview ↗</strong>.
+        </div>
+
+        <div class="map-legend">
+          <b>Status sensor:</b>
+          <span><i style="background:#3f6b57;"></i>Normal</span>
+          <span><i style="background:#e08a2c;"></i>Siaga / Perhatian</span>
+          <span><i style="background:#707070;"></i>Offline</span>
+          <span style="margin-left:auto;" id="summaryNodeCount">24 node ditampilkan</span>
+        </div>
+      </div>
+
+      <!-- Sensor Table & Activity Feed -->
+      <div class="two">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h3>Pembacaan sensor</h3>
+              <p class="s">Lima parameter utama — klik baris mana saja untuk detail node.</p>
+            </div>
+          </div>
+          <div class="tbl-tools">
+            <input type="search" class="search-input" id="sensorSearch" placeholder="Cari ID node atau nama taman nasional…" aria-label="Cari sensor">
+            <button type="button" class="pill-btn active" data-filter="all">Semua</button>
+            <button type="button" class="pill-btn" data-filter="siaga">Siaga</button>
+            <button type="button" class="pill-btn" data-filter="normal">Normal</button>
+            <button type="button" class="pill-btn" data-filter="offline">Offline</button>
+          </div>
+          <div class="sc">
+            <table>
+              <thead>
+                <tr>
+                  <th class="sortable" data-sort="id">Node / Wilayah ↕</th>
+                  <th class="sortable" data-sort="co">CO ↕</th>
+                  <th class="sortable" data-sort="co2">CO₂ ↕</th>
+                  <th class="sortable" data-sort="h2">H₂ ↕</th>
+                  <th class="sortable" data-sort="temp">Suhu ↕</th>
+                  <th class="sortable" data-sort="hum">Lembap ↕</th>
+                  <th class="sortable" data-sort="status">Status ↕</th>
+                </tr>
+              </thead>
+              <tbody id="sensorTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h3>Aktivitas terbaru</h3>
+              <p class="s" id="activityDate">Memuat waktu pembaruan…</p>
+            </div>
+          </div>
+          <div id="activityFeed"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================
+         2. HALAMAN PETA MONITORING
+         ============================ -->
+    <section class="page" id="peta">
+      <div class="card" style="margin-top:0;">
+        <div class="card-head">
+          <div>
+            <h3 style="font-size:24px;">Peta lokasi FIRE-SENSE</h3>
+            <p class="s" id="petaMapSub" style="font-size:13.5px;">Pilih lapisan peta satelit, titik panas NASA VIIRS, atau fokus ke taman nasional pilihan.</p>
+          </div>
+          <a class="btn btn-accent btn-sm nasa-link" target="_blank" rel="noopener noreferrer" href="#">Buka NASA Worldview ↗</a>
+        </div>
+
+        <div class="map-toolbar" id="toolbarMonitor"></div>
+
+        <div class="map-frame tall">
+          <div id="mapMonitor" class="leaflet-map-el"></div>
+        </div>
+
+        <div class="map-legend">
+          <b>Status sensor:</b>
+          <span><i style="background:#3f6b57;"></i>Normal</span>
+          <span><i style="background:#e08a2c;"></i>Siaga / Perhatian</span>
+          <span><i style="background:#707070;"></i>Offline</span>
+          <span style="margin-left:auto;" id="petaNodeCount">24 node ditampilkan</span>
+        </div>
+      </div>
+
+      <!-- FIRE-SENSE Hardware Section (Figma Exact Match) -->
+      <h2 class="hd">PEMANTAUAN HUTAN</h2>
+      <p class="or">dengan FIRE-SENSE</p>
+
+      <div class="fs">
+        <div class="fs-panel">
+          <h3 class="fs-brand">FIRE-SENSE</h3>
+          <div class="fs-inner">
+            <div class="fs-visual">
+              <img id="fsPhotoPreview" class="fs-photo" alt="Pratinjau foto perangkat FIRE-SENSE">
+              <svg id="fsSvg" viewBox="0 0 265 396" role="img" aria-label="Diagram teknis interaktif perangkat FIRE-SENSE">
+                <defs>
+                  <linearGradient id="woodPoleGrad" x1="0" y1="0" x2="1" y2="0">
+                    <stop offset="0%" stop-color="#7c502d"/>
+                    <stop offset="30%" stop-color="#96643a"/>
+                    <stop offset="70%" stop-color="#875832"/>
+                    <stop offset="100%" stop-color="#724828"/>
+                  </linearGradient>
+                  <clipPath id="solarClip">
+                    <polygon points="88,24 214,24 196,76 70,76"/>
+                  </clipPath>
+                  <linearGradient id="solarGlintGrad" x1="0" y1="0" x2="1" y2="0">
+                    <stop offset="0%" stop-color="#ffffff" stop-opacity="0"/>
+                    <stop offset="50%" stop-color="#ffffff" stop-opacity="0.46"/>
+                    <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+                  </linearGradient>
+                </defs>
+
+                <!-- Tiang kayu vertikal -->
+                <rect x="109" y="8" width="66" height="380" rx="14" fill="url(#woodPoleGrad)"/>
+                <line x1="123" y1="14" x2="123" y2="382" stroke="#684122" stroke-width="2" opacity="0.45"/>
+                <line x1="142" y1="10" x2="142" y2="386" stroke="#684122" stroke-width="1.5" opacity="0.35"/>
+                <line x1="160" y1="14" x2="160" y2="382" stroke="#684122" stroke-width="2" opacity="0.45"/>
+
+                <!-- Kabel internal putus-putus (aliran daya animasi) -->
+                <line class="wire-flow" x1="142" y1="74" x2="142" y2="310" stroke="#1b432b" stroke-width="2.6" stroke-dasharray="6 4"/>
+
+                <!-- 1. Panel Surya Mikro -->
+                <g class="svg-part" data-part="1">
+                  <circle cx="22" cy="50" r="14" fill="#cb5019"/>
+                  <text x="22" y="55" text-anchor="middle" font-size="13" font-weight="700" fill="#fff">1</text>
+                  <polygon points="88,24 214,24 196,76 70,76" fill="#3a5975" stroke="#2c465e" stroke-width="1.5"/>
+                  <line x1="79" y1="50" x2="205" y2="50" stroke="#a6bdd0" stroke-width="1.6"/>
+                  <line x1="119" y1="24" x2="101" y2="76" stroke="#a6bdd0" stroke-width="1.6"/>
+                  <line x1="151" y1="24" x2="133" y2="76" stroke="#a6bdd0" stroke-width="1.6"/>
+                  <line x1="182" y1="24" x2="164" y2="76" stroke="#a6bdd0" stroke-width="1.6"/>
+                  <g clip-path="url(#solarClip)" pointer-events="none">
+                    <rect class="solar-glint" x="40" y="16" width="58" height="68" fill="url(#solarGlintGrad)" transform="skewX(-18)"/>
+                  </g>
+                </g>
+
+                <!-- 2. Baterai Li-Ion 2000 mAh -->
+                <g class="svg-part" data-part="2">
+                  <circle cx="22" cy="148" r="14" fill="#cb5019"/>
+                  <text x="22" y="153" text-anchor="middle" font-size="13" font-weight="700" fill="#fff">2</text>
+                  <rect x="88" y="125" width="104" height="46" rx="23" fill="#ecb02d"/>
+                  <rect x="195" y="138" width="8" height="20" rx="4" fill="#d99714"/>
+                  <text x="140" y="153" text-anchor="middle" font-size="13.5" font-weight="800" fill="#1b432b">2000 mAh</text>
+                </g>
+
+                <!-- 3. Papan Sirkuit (PCB) -->
+                <g class="svg-part" data-part="3">
+                  <circle cx="22" cy="242" r="14" fill="#cb5019"/>
+                  <text x="22" y="247" text-anchor="middle" font-size="13" font-weight="700" fill="#fff">3</text>
+                  <rect x="82" y="216" width="120" height="52" rx="8" fill="#2e7348"/>
+                  <rect x="95" y="229" width="24" height="26" rx="3" fill="#183824"/>
+                  <rect x="128" y="233" width="15" height="18" rx="2.5" fill="#183824"/>
+                  <rect x="152" y="229" width="11" height="12" rx="2" fill="#e9a928"/>
+                  <rect x="170" y="243" width="19" height="12" rx="3" fill="#eab230"/>
+                  <circle class="pcb-led" cx="187" cy="228" r="3.2" fill="#7dffb2"/>
+                </g>
+
+                <!-- 4. Casing Tahan Air IP67 & Antena LoRa Kiri -->
+                <g class="svg-part" data-part="4">
+                  <circle cx="22" cy="344" r="14" fill="#cb5019"/>
+                  <text x="22" y="349" text-anchor="middle" font-size="13" font-weight="700" fill="#fff">4</text>
+                  <path class="lora-wave w1" d="M48 286 A17 17 0 0 1 74 286" fill="none" stroke="#cf571f" stroke-width="2.2" stroke-linecap="round"/>
+                  <path class="lora-wave w2" d="M41 277 A26 26 0 0 1 81 277" fill="none" stroke="#cf571f" stroke-width="2" stroke-linecap="round" opacity="0.82"/>
+                  <line x1="61" y1="296" x2="61" y2="366" stroke="#2c3e35" stroke-width="4" stroke-linecap="round"/>
+                  <circle class="lora-tip" cx="61" cy="296" r="5" fill="#cf571f"/>
+                  <rect x="82" y="308" width="120" height="72" rx="14" fill="#ddd8c8" stroke="#97927e" stroke-width="3"/>
+                  <rect x="93" y="320" width="98" height="48" rx="8" fill="none" stroke="#8a8572" stroke-width="2" stroke-dasharray="4 3"/>
+                  <circle cx="142" cy="344" r="7.5" fill="#928d7a"/>
+                </g>
+              </svg>
+            </div>
+
+            <div class="comp-list" id="compList">
+              <div class="comp-item" data-part="1">
+                <b><span class="mob-num">1</span>1. Panel surya mikro</b>
+                <p>Sumber energi mandiri di tengah hutan.</p>
+              </div>
+              <div class="comp-item" data-part="2">
+                <b><span class="mob-num">2</span>2. Baterai Li-Ion</b>
+                <p>Kapasitas 2000 mAh, menyimpan daya saat tak ada matahari.</p>
+              </div>
+              <div class="comp-item" data-part="3">
+                <b><span class="mob-num">3</span>3. Papan sirkuit (PCB)</b>
+                <p>Mikrochip dan modul sensor gas CO, CO₂, H₂, plus suhu dan kelembapan.</p>
+              </div>
+              <div class="comp-item" data-part="4">
+                <b><span class="mob-num">4</span>4. Casing tahan air IP67</b>
+                <p>Kokoh dan kedap, dengan antena LoRa eksternal.</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="fs-controls">
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+              <label class="btn btn-outline btn-sm" style="cursor:pointer;">
+                📷 Pratinjau Foto Asli
+                <input type="file" id="fsPhotoInput" accept="image/*" style="display:none;">
+              </label>
+              <button type="button" class="btn btn-sm btn-outline" id="fsResetSvgBtn" style="display:none;">↺ Kembali ke Diagram SVG</button>
+            </div>
+            <small>Diagram vektor sudah disesuaikan dengan desain Figma. Simpan gambar sebagai <code>img/fire-sense.png</code> bila ingin diganti foto asli saat hosting.</small>
+          </div>
+        </div>
+
+        <div class="grid2">
+          <div class="m">
+            <small style="color:var(--mute);">Node terhubung</small>
+            <b id="kpiConnected" style="color:var(--ink);">22<span>/ 24</span></b>
+            <i id="kpiOfflineSub" style="color:var(--mute);">● 2 node offline</i>
+          </div>
+          <div class="m">
+            <small style="color:var(--mute);">Node siaga</small>
+            <b id="kpiAlert" style="color:var(--ink);">0<span>node</span></b>
+            <i style="color:var(--mute);">● Memerlukan pemantauan</i>
+          </div>
+          <div class="m">
+            <small style="color:var(--mute);">Suhu wilayah aktif</small>
+            <b id="kpiTempPeta" style="color:var(--ink);">—<span>°C</span></b>
+            <i style="color:var(--mute);">● Sinkron Open-Meteo</i>
+          </div>
+          <div class="m" style="background:#1d3c2f;border-color:#1d3c2f;color:#d3ddcb;">
+            <small>Risiko kebakaran</small>
+            <b id="kpiRisk" style="color:#f4ca76;">68<span>/ 100</span></b>
+            <i>● Indeks simulasi AI</i>
+          </div>
+        </div>
+      </div>
+
+      <!-- Dynamic Warning Banner -->
+      <div class="warn" id="alertBanner">
+        <b id="alertBannerTitle">Memantau kondisi jaringan…</b>
+        <span id="alertBannerDesc">Sistem sedang menganalisis pembacaan CO, CO₂, H₂, suhu, dan kelembapan lintas wilayah.</span>
+      </div>
+
+      <!-- AI 24h Risk Prediction Chart -->
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h3>Prediksi risiko kebakaran</h3>
+            <p class="s">Prakiraan 24 jam ke depan · indeks risiko simulasi AI</p>
+          </div>
+          <span class="tag tag-nm">AI model</span>
+        </div>
+        <b style="font-size:19px;" id="chartHeadline">Risiko meningkat siang ini</b>
+        <div style="color:var(--warn);font-size:12.5px;font-weight:600;margin-top:2px;" id="chartPeakText">Puncak 78/100 pada pukul 14.00 WIB</div>
+
+        <div class="chart-wrap">
+          <div class="chart-tooltip" id="chartTip"></div>
+          <svg id="riskSvg" viewBox="0 0 460 175" style="width:100%;max-width:720px;margin-top:10px;display:block;" role="img" aria-label="Grafik prakiraan risiko 24 jam"></svg>
+        </div>
+
+        <div class="warn rec-box" id="recBox">
+          <b>Rekomendasi pencegahan</b>
+          <span id="recText">Prioritaskan patroli pada zona rawan sebelum pukul 14.00 WIB.</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================
+         3. HALAMAN INFORMASI (NASIONAL)
+         ============================ -->
+    <section class="page" id="informasi">
+      <h1 class="serif">Hutan Indonesia</h1>
+      <p class="sub">Gambaran kondisi hutan nasional dan 10 kawasan taman nasional yang dipantau dari Sabang sampai Merauke.</p>
+
+      <div class="info-box">
+        Hutan Indonesia merupakan salah satu kawasan hutan hujan tropis terluas di dunia yang berperan vital dalam keanekaragaman hayati, tata air, serta penyerapan karbon global. Berdasarkan data resmi <strong>Kementerian Kehutanan tahun 2024</strong>, luas lahan berhutan Indonesia tercatat <strong>95,5 juta hektare</strong> (±51,1% daratan), dengan deforestasi neto <strong>175,4 ribu hektare</strong> dan rehabilitasi hutan dan lahan (RHL) seluas <strong>217,9 ribu hektare</strong>. Sementara itu, analisis <strong>Forest Watch Indonesia (FWI)</strong> menyoroti luas hutan alam tersisa sekitar <strong>89,51 juta hektare</strong> pada 2024, dengan kehilangan hutan alam sekitar <strong>1,07 juta hektare</strong> pada periode 2024–2025.
+      </div>
+
+      <div class="island-filters" id="islandFilters"></div>
+      <div class="park-grid" id="parkGrid"></div>
+    </section>
+
+    <!-- ============================
+         4. HALAMAN OUR TIM (FIGMA 1-3-2)
+         ============================ -->
+    <section class="page" id="tim">
+      <h1 class="big">OUR TIM</h1>
+      <p class="sub" style="font-size:19px;color:#527460;margin-top:8px;">Bersama menjaga hutan nasional.</p>
+      <div class="tm-showcase" id="tm"></div>
+      <div class="tm-hint">
+        Untuk menampilkan foto asli anggota tim secara permanen saat hosting, buat folder <code>img/</code> sejajar dengan <code>index.html</code> lalu simpan file:
+        <code>isnan.png</code>, <code>iqbal.png</code>, <code>annisa.png</code>, <code>nabila.png</code>, <code>fairuz.png</code>, dan <code>chandra.png</code>.
+        Selama file foto belum ada, avatar inisial tampil otomatis sebagai cadangan.
+      </div>
+    </section>
+
+    <!-- ============================
+         5. HALAMAN LAPORAN & EKSPOR
+         ============================ -->
+    <section class="page" id="laporan">
+      <h1 class="serif">Laporan Pemantauan</h1>
+      <p class="sub" id="reportSubtitle">Ringkasan data cuaca real-time dan status sensor FIRE-SENSE.</p>
+
+      <div class="grid3" style="margin-top:24px;">
+        <div class="m">
+          <small style="color:var(--mute);">Total Node Terdata</small>
+          <b id="repTotal">24</b>
+          <i style="color:var(--mute);" id="repScope">Seluruh Indonesia</i>
+        </div>
+        <div class="m m-warm">
+          <small>Node Status Siaga</small>
+          <b id="repAlert">0</b>
+          <i>● Perlu inspeksi lapangan</i>
+        </div>
+        <div class="m m-teal">
+          <small>Suhu / Kelembapan Cuaca</small>
+          <b id="repWeather">—</b>
+          <i>● Sumber: Open-Meteo</i>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h3>Ekspor Data &amp; Cetak</h3>
+            <p class="s">Simpan data terbaru dalam format CSV (Excel), JSON, cetak PDF, atau salin ringkasan teks.</p>
+          </div>
+          <div class="export-actions" style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-primary btn-sm" id="exportCsvBtn">⬇ Unduh CSV</button>
+            <button type="button" class="btn btn-outline btn-sm" id="exportJsonBtn">⬇ Unduh JSON</button>
+            <button type="button" class="btn btn-outline btn-sm" id="printPdfBtn">🖨 Cetak / PDF</button>
+            <button type="button" class="btn btn-accent btn-sm" id="copyReportBtn">📋 Salin Ringkasan</button>
+          </div>
+        </div>
+
+        <div class="sc">
+          <table>
+            <thead>
+              <tr>
+                <th>Node</th>
+                <th>Wilayah</th>
+                <th>Pulau</th>
+                <th>CO</th>
+                <th>CO₂</th>
+                <th>H₂</th>
+                <th>Suhu</th>
+                <th>Lembap</th>
+                <th>Baterai</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="reportTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================
+         DARK BANNER GLOBAL
+         ============================ -->
+    <div class="dk">
+      <div>
+        <div class="sr">🌲 Untuk hutan kita.</div>
+        <p style="margin-top:12px;color:#d3ddcb;font-size:14px;">Deteksi lebih dini.<br>Lindungi hutan &amp; gambut Indonesia.</p>
+      </div>
+      <div>
+        <h4>IoT + AI MONITORING</h4>
+        <p>Panel surya mikro · 2000 mAh Li-Ion</p>
+        <p>Casing IP67 · GPS · 10 Taman Nasional</p>
+      </div>
+      <div>
+        <h4>WORKSPACE</h4>
+        <button type="button" class="dk-btn" id="openSettingsBtn">⚙ Pengaturan</button>
+        <p id="loraStatusText"><span class="lora-dot" aria-hidden="true">●</span> LoRaWAN terhubung (simulasi)</p>
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    <span>Data simulasi untuk prototipe · Tidak untuk keputusan darurat. Sumber cuaca: Open-Meteo (CC BY 4.0) · Kawasan: Kemenhut (KSDAE) &amp; FWI · Peta: Esri, OSM, OpenTopoMap, CartoDB, NASA GIBS.</span>
+    <span id="footerTime">IoT → LoRa → AI → GPS</span>
+  </footer>
+
+  <!-- ============================
+       NODE DETAIL MODAL
+       ============================ -->
+  <div class="modal-backdrop" id="nodeModal" role="dialog" aria-modal="true" aria-labelledby="nodeModalTitle">
+    <div class="modal">
+      <div class="card-head" style="margin-bottom:6px;">
+        <div>
+          <h3 id="nodeModalTitle" style="font-size:20px;">Node N-01</h3>
+          <p class="s" id="nodeModalSub">Taman Nasional</p>
+        </div>
+        <button type="button" class="icon-btn" id="closeModalBtn" aria-label="Tutup detail">✕</button>
+      </div>
+      <div id="nodeModalBadge" style="margin-bottom:10px;"></div>
+      <div class="modal-stats" id="nodeModalStats"></div>
+      <p style="font-size:12.5px;color:var(--mute);margin:0 0 16px;" id="nodeModalNote"></p>
+      <div style="display:flex;justify-content:flex-end;gap:8px;">
+        <button type="button" class="btn btn-outline btn-sm" id="modalFocusBtn">📍 Fokus di Peta</button>
+        <button type="button" class="btn btn-primary btn-sm" id="closeModalBtn2">Tutup</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================
+       SETTINGS MODAL
+       ============================ -->
+  <div class="modal-backdrop" id="settingsModal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+    <div class="modal">
+      <div class="card-head" style="margin-bottom:6px;">
+        <div>
+          <h3 id="settingsTitle" style="font-size:19px;">⚙ Pengaturan Dashboard</h3>
+          <p class="s">Preferensi lokal disimpan di browser Anda.</p>
+        </div>
+        <button type="button" class="icon-btn" id="closeSettingsBtn" aria-label="Tutup pengaturan">✕</button>
+      </div>
+      <div class="settings-row">
+        <div><b>Tema tampilan</b><small>Beralih antara mode terang dan gelap.</small></div>
+        <button type="button" class="btn btn-outline btn-sm" id="settingThemeBtn">Ganti Tema</button>
+      </div>
+      <div class="settings-row">
+        <div><b>Simulasi sensor live</b><small>Perbarui nilai gas &amp; suhu otomatis tiap 3 detik.</small></div>
+        <button type="button" class="btn btn-outline btn-sm" id="settingSimBtn">Aktifkan</button>
+      </div>
+      <div class="settings-row">
+        <div><b>Auto-refresh cuaca (5 menit)</b><small>Muat ulang data Open-Meteo secara berkala.</small></div>
+        <button type="button" class="btn btn-outline btn-sm" id="settingAutoBtn">Nonaktif</button>
+      </div>
+      <div class="settings-row">
+        <div><b>Status gateway LoRaWAN</b><small>Prototipe 24 node lintas 10 taman nasional.</small></div>
+        <span class="tag tag-nm">● Terhubung</span>
+      </div>
+      <div style="display:flex;justify-content:space-between;gap:8px;margin-top:16px;">
+        <button type="button" class="btn btn-outline btn-sm" id="settingResetBtn">Reset Preferensi</button>
+        <button type="button" class="btn btn-primary btn-sm" id="closeSettingsBtn2">Selesai</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <!-- Leaflet JS -->
+  <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.min.js"></script>
+
+  <script>
+    (function () {
+      "use strict";
+
+      /* ============================
+         1. KONFIGURASI & DATA MASTER
+         ============================ */
+      const NASA_WORLDVIEW_URL =
+        "https://worldview.earthdata.nasa.gov/?v=20.442087818841784,-68.38424723921307,234.35262780284177,46.64837387197443&l=Reference_Labels_15m(hidden),DoS_International_Boundaries(hidden),Admin_Boundaries(hidden),Coastlines_15m,AIRS_L2_RelativeHumidity_500hPa_Day,VIIRS_NOAA21_Thermal_Anomalies_375m_All,OMPS_NOAA21_NadirMapper_AerosolIndex_PyroCumuloNimbus_380,OCI_PACE_True_Color(hidden),VIIRS_NOAA21_CorrectedReflectance_TrueColor(hidden),VIIRS_NOAA20_CorrectedReflectance_TrueColor(hidden),MODIS_Aqua_CorrectedReflectance_TrueColor(hidden),MODIS_Terra_CorrectedReflectance_TrueColor&lg=true&s=113.9159,-0.9898&t=2026-11-26-T13%3A15%3A41Z";
+
+      document.querySelectorAll(".nasa-link").forEach(a => { a.href = NASA_WORLDVIEW_URL; });
+
+      // Default tanggal NASA GIBS: 2 hari sebelum hari ini agar citra satelit pasti tersedia
+      function getDefaultGibsDate() {
+        const d = new Date(Date.now() - 86400000 * 2);
+        return d.toISOString().slice(0, 10);
+      }
+
+      const REGIONS = {
+        nasional: {
+          id: "nasional",
+          name: "Seluruh Indonesia",
+          island: "Nasional",
+          lat: -2.2,
+          lon: 117.5,
+          zoom: 5,
+          isNational: true
+        },
+        leuser: {
+          id: "leuser",
+          name: "TN Gunung Leuser (Aceh & Sumut)",
+          island: "Sumatra",
+          prov: "Aceh & Sumatra Utara",
+          area: "830.268 ha",
+          type: "Hutan hujan pegunungan",
+          lat: 3.55,
+          lon: 97.45,
+          zoom: 9,
+          desc: "Salah satu ekosistem terpenting Asia Tenggara dan habitat langka orangutan Sumatra, harimau Sumatra, badak, dan gajah."
+        },
+        kerinci: {
+          id: "kerinci",
+          name: "TN Kerinci Seblat (Jambi & Sumbar)",
+          island: "Sumatra",
+          prov: "Jambi, Sumbar, Bengkulu, Sumsel",
+          area: "1.375.349 ha",
+          type: "Hutan pegunungan Bukit Barisan",
+          lat: -2.18,
+          lon: 101.48,
+          zoom: 9,
+          desc: "Taman nasional terbesar di Sumatra yang menjadi penyangga hulu sungai besar serta rumah bagi harimau Sumatra dan bunga Rafflesia."
+        },
+        waykambas: {
+          id: "waykambas",
+          name: "TN Way Kambas (Lampung)",
+          island: "Sumatra",
+          prov: "Lampung",
+          area: "125.621 ha",
+          type: "Hutan dataran rendah & rawa",
+          lat: -4.93,
+          lon: 105.78,
+          zoom: 10,
+          desc: "Kawasan konservasi gajah Sumatra dan badak Sumatra yang rawan kebakaran sabana dan semak pada puncak musim kemarau."
+        },
+        gununggede: {
+          id: "gununggede",
+          name: "TN Gunung Gede Pangrango (Jabar)",
+          island: "Jawa & Bali",
+          prov: "Jawa Barat",
+          area: "24.270 ha",
+          type: "Hutan hujan tropis pegunungan",
+          lat: -6.78,
+          lon: 106.96,
+          zoom: 11,
+          desc: "Menara air penting bagi Jabodetabek dan Bandung sekaligus habitat elang jawa, owa jawa, dan surili."
+        },
+        bromo: {
+          id: "bromo",
+          name: "TN Bromo Tengger Semeru (Jatim)",
+          island: "Jawa & Bali",
+          prov: "Jawa Timur",
+          area: "50.276 ha",
+          type: "Savana, cemara & vulkanik",
+          lat: -8.02,
+          lon: 112.95,
+          zoom: 10,
+          desc: "Kawasan savana pegunungan dan hutan cemara yang sangat sensitif terhadap bara api terbuka saat angin kering kemarau."
+        },
+        rinjani: {
+          id: "rinjani",
+          name: "TN Gunung Rinjani (NTB)",
+          island: "Nusa Tenggara",
+          prov: "Nusa Tenggara Barat",
+          area: "41.330 ha",
+          type: "Hutan monsun & savana",
+          lat: -8.41,
+          lon: 116.46,
+          zoom: 10,
+          desc: "Ekosistem pegunungan Lombok dengan tutupan savana luas yang memerlukan pemantauan suhu dan kelembapan harian."
+        },
+        sebangau: {
+          id: "sebangau",
+          name: "TN Sebangau (Kalimantan Tengah)",
+          island: "Kalimantan",
+          prov: "Kalimantan Tengah",
+          area: "537.375 ha",
+          type: "Hutan rawa gambut dalam",
+          lat: -2.42,
+          lon: 113.92,
+          zoom: 10,
+          desc: "Lahan gambut dalam (hingga 12 m) dengan air hitam masam (pH ±3,6) yang menyimpan karbon raksasa dan menjadi rumah bagi orangutan Kalimantan."
+        },
+        betung: {
+          id: "betung",
+          name: "TN Betung Kerihun (Kalbar)",
+          island: "Kalimantan",
+          prov: "Kalimantan Barat",
+          area: "816.693 ha",
+          type: "Hutan dipterokarpa perbukitan",
+          lat: 0.92,
+          lon: 113.38,
+          zoom: 9,
+          desc: "Hulu Sungai Kapuas di jantung Kalimantan yang berbatasan langsung dengan Sarawak dan berperan besar menjaga kestabilan iklim mikro."
+        },
+        lorelindu: {
+          id: "lorelindu",
+          name: "TN Lore Lindu (Sulawesi Tengah)",
+          island: "Sulawesi",
+          prov: "Sulawesi Tengah",
+          area: "217.991 ha",
+          type: "Hutan pegunungan Wallacea",
+          lat: -1.45,
+          lon: 120.18,
+          zoom: 10,
+          desc: "Cagar biosfer di zona Wallacea dengan keanekaragaman satwa endemik tinggi seperti anoa, babirusa, dan tarsius."
+        },
+        lorentz: {
+          id: "lorentz",
+          name: "TN Lorentz (Papua Tengah)",
+          island: "Papua",
+          prov: "Papua Tengah & Pegunungan",
+          area: "2.355.000 ha",
+          type: "Hutan tropis hingga salju abadi",
+          lat: -4.45,
+          lon: 137.85,
+          zoom: 8,
+          desc: "Situs Warisan Dunia UNESCO dan kawasan konservasi terbesar di Asia Tenggara dengan ekosistem terlengkap dari pesisir hingga gletser."
+        }
+      };
+
+      const NATIONAL_WEATHER_POINTS = [
+        { lat: 0.5, lon: 101.4 },   // Sumatra
+        { lat: -2.4, lon: 113.9 },  // Kalimantan
+        { lat: -6.9, lon: 107.6 },  // Jawa
+        { lat: -1.4, lon: 120.2 },  // Sulawesi
+        { lat: -4.4, lon: 137.8 }   // Papua
+      ];
+
+      // 24 Node Sensor FIRE-SENSE lintas 10 Taman Nasional
+      let NODES = [
+        { id: "N-01", reg: "leuser", lat: 3.62, lon: 97.35, co: 10, co2: 412, h2: 0.6, temp: 28.4, hum: 76, bat: 92, status: "normal" },
+        { id: "N-02", reg: "leuser", lat: 3.46, lon: 97.58, co: 12, co2: 420, h2: 0.7, temp: 29.1, hum: 73, bat: 88, status: "normal" },
+        { id: "N-03", reg: "kerinci", lat: -2.05, lon: 101.41, co: 9, co2: 408, h2: 0.5, temp: 26.8, hum: 80, bat: 95, status: "normal" },
+        { id: "N-04", reg: "kerinci", lat: -2.31, lon: 101.56, co: 14, co2: 432, h2: 0.9, temp: 27.9, hum: 75, bat: 84, status: "normal" },
+        { id: "N-05", reg: "waykambas", lat: -4.90, lon: 105.72, co: 36, co2: 562, h2: 3.6, temp: 34.8, hum: 43, bat: 79, status: "siaga" },
+        { id: "N-06", reg: "waykambas", lat: -4.98, lon: 105.84, co: 19, co2: 454, h2: 1.4, temp: 32.1, hum: 58, bat: 86, status: "normal" },
+        { id: "N-07", reg: "sebangau", lat: -2.36, lon: 113.88, co: 46, co2: 612, h2: 4.8, temp: 37.9, hum: 33, bat: 74, status: "siaga" },
+        { id: "N-08", reg: "sebangau", lat: -2.47, lon: 113.97, co: 38, co2: 580, h2: 4.1, temp: 36.2, hum: 36, bat: 81, status: "siaga" },
+        { id: "N-09", reg: "sebangau", lat: -2.52, lon: 113.84, co: 16, co2: 446, h2: 1.2, temp: 31.4, hum: 64, bat: 90, status: "normal" },
+        { id: "N-10", reg: "betung", lat: 0.98, lon: 113.28, co: 11, co2: 416, h2: 0.7, temp: 29.5, hum: 78, bat: 91, status: "normal" },
+        { id: "N-11", reg: "betung", lat: 0.85, lon: 113.48, co: 13, co2: 424, h2: 0.8, temp: 30.2, hum: 74, bat: 87, status: "normal" },
+        { id: "N-12", reg: "gununggede", lat: -6.77, lon: 106.94, co: 8, co2: 405, h2: 0.4, temp: 22.8, hum: 84, bat: 94, status: "normal" },
+        { id: "N-13", reg: "gununggede", lat: -6.81, lon: 107.01, co: 10, co2: 410, h2: 0.5, temp: 23.4, hum: 82, bat: 89, status: "normal" },
+        { id: "N-14", reg: "bromo", lat: -7.96, lon: 112.95, co: 33, co2: 540, h2: 3.1, temp: 28.6, hum: 41, bat: 77, status: "siaga" },
+        { id: "N-15", reg: "bromo", lat: -8.07, lon: 112.93, co: 15, co2: 438, h2: 1.0, temp: 24.5, hum: 62, bat: 83, status: "normal" },
+        { id: "N-16", reg: "rinjani", lat: -8.38, lon: 116.43, co: 17, co2: 452, h2: 1.3, temp: 27.6, hum: 57, bat: 86, status: "normal" },
+        { id: "N-17", reg: "rinjani", lat: -8.45, lon: 116.51, co: 14, co2: 430, h2: 0.9, temp: 26.8, hum: 61, bat: 82, status: "normal" },
+        { id: "N-18", reg: "lorelindu", lat: -1.39, lon: 120.11, co: 11, co2: 414, h2: 0.6, temp: 26.9, hum: 79, bat: 93, status: "normal" },
+        { id: "N-19", reg: "lorelindu", lat: -1.52, lon: 120.24, co: 0, co2: 0, h2: 0, temp: 0, hum: 0, bat: 12, status: "offline" },
+        { id: "N-20", reg: "lorentz", lat: -4.28, lon: 137.45, co: 7, co2: 402, h2: 0.3, temp: 25.4, hum: 86, bat: 96, status: "normal" },
+        { id: "N-21", reg: "lorentz", lat: -4.60, lon: 138.15, co: 9, co2: 408, h2: 0.4, temp: 26.1, hum: 83, bat: 91, status: "normal" },
+        { id: "N-22", reg: "waykambas", lat: -4.85, lon: 105.82, co: 18, co2: 448, h2: 1.2, temp: 31.8, hum: 59, bat: 85, status: "normal" },
+        { id: "N-23", reg: "sebangau", lat: -2.41, lon: 114.04, co: 22, co2: 472, h2: 1.7, temp: 33.4, hum: 51, bat: 80, status: "normal" },
+        { id: "N-24", reg: "rinjani", lat: -8.35, lon: 116.53, co: 0, co2: 0, h2: 0, temp: 0, hum: 0, bat: 9, status: "offline" }
+      ];
+
+      const TEAM = [
+        { name: "Isnan Abdullah Wisnu Fawwaz", role: "El-Capitano", photo: "img/isnan.png" },
+        { name: "M. Iqbal Ramadhan", role: "Researcher", photo: "img/iqbal.png" },
+        { name: "Annisa Radwa Salwa Maisyahrani", role: "Researcher", photo: "img/annisa.png" },
+        { name: "Nabila Zen", role: "Researcher", photo: "img/nabila.png" },
+        { name: "M. Fairuz Anhar", role: "Researcher", photo: "img/fairuz.png" },
+        { name: "Lalu M. Chandra", role: "Researcher", photo: "img/chandra.png" }
+      ];
+
+      let ACTIVITIES = [
+        { title: "N-07 memasuki status siaga", desc: "CO dan suhu meningkat di TN Sebangau.", time: "Baru saja", kind: "warn" },
+        { title: "Kenaikan CO pada Node N-05", desc: "Anomali udara kering terdeteksi di Way Kambas.", time: "6 mnt lalu", kind: "warn" },
+        { title: "2 node terputus dari jaringan", desc: "N-19 & N-24 offline · periksa baterai & LoRa.", time: "12 mnt lalu", kind: "off" },
+        { title: "Sinkronisasi satelit siap", desc: "Layer NASA MODIS & VIIRS tersedia di toolbar.", time: "18 mnt lalu", kind: "ok" }
+      ];
+
+      /* ============================
+         2. STATE & UTILITIES
+         ============================ */
+      let currentRegionId = "nasional";
+      let currentFilter = "all";
+      let currentSort = { key: "id", asc: true };
+      let currentBasemap = "satelit";
+      let overlayState = { labels: true, roads: false, viirs: false, nodes: true };
+      let gibsDate = getDefaultGibsDate();
+      let latestWeather = { temp: null, hum: null, rain: null, ok: false };
+      let liveTimer = null;
+      let autoWeatherTimer = null;
+      let activeModalNodeId = null;
+
+      const toastEl = document.getElementById("toast");
+      let toastTimer = null;
+
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add("show");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.remove("show"), 3200);
+      }
+
+      function fmtNum(val, dec = 1) {
+        if (val === null || val === undefined || Number.isNaN(val)) return "—";
+        return Number(val).toFixed(dec).replace(".", ",");
+      }
+
+      function timeNowWIB() {
+        try {
+          return new Intl.DateTimeFormat("id-ID", {
+            hour: "2-digit",
+            minute: "2-digit",
+            timeZone: "Asia/Jakarta"
+          }).format(new Date()) + " WIB";
+        } catch (e) {
+          return new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
+        }
+      }
+
+      function dateNowID() {
+        try {
+          return new Intl.DateTimeFormat("id-ID", {
+            weekday: "long",
+            day: "numeric",
+            month: "long",
+            year: "numeric",
+            timeZone: "Asia/Jakarta"
+          }).format(new Date());
+        } catch (e) {
+          return "Hari ini";
+        }
+      }
+
+      function pushActivity(title, desc, kind = "ok") {
+        ACTIVITIES.unshift({ title, desc, time: timeNowWIB(), kind });
+        if (ACTIVITIES.length > 6) ACTIVITIES.pop();
+        renderActivities();
+      }
+
+      /* ============================
+         2B. ANIMATION HELPERS
+         ============================ */
+      const animFrames = new WeakMap();
+      const prefersReducedMotion = () =>
+        window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+      function animateNumber(el, target, dec, unit, duration = 620) {
+        if (!el || target === null || target === undefined || Number.isNaN(Number(target))) return;
+        const end = Number(target);
+        if (prefersReducedMotion() || duration <= 0) {
+          el.innerHTML = `${dec === 0 ? Math.round(end) : fmtNum(end, dec)}<span>${unit}</span>`;
+          el.dataset.numVal = String(end);
+          return;
+        }
+        const prevRaf = animFrames.get(el);
+        if (prevRaf) cancelAnimationFrame(prevRaf);
+        const start = el.dataset.numVal !== undefined ? Number(el.dataset.numVal) : Math.max(0, end * 0.6);
+        const t0 = performance.now();
+        function step(now) {
+          const p = Math.min(1, (now - t0) / duration);
+          const eased = 1 - Math.pow(1 - p, 3);
+          const cur = start + (end - start) * eased;
+          el.innerHTML = `${dec === 0 ? Math.round(cur) : fmtNum(cur, dec)}<span>${unit}</span>`;
+          if (p < 1) {
+            animFrames.set(el, requestAnimationFrame(step));
+          } else {
+            el.dataset.numVal = String(end);
+            animFrames.delete(el);
+          }
+        }
+        animFrames.set(el, requestAnimationFrame(step));
+      }
+
+      const scrollProgressEl = document.getElementById("scrollProgress");
+      function updateScrollProgress() {
+        if (!scrollProgressEl) return;
+        const docH = document.documentElement.scrollHeight - window.innerHeight;
+        const pct = docH > 0 ? Math.min(100, Math.max(0, (window.scrollY / docH) * 100)) : 0;
+        scrollProgressEl.style.width = `${pct.toFixed(1)}%`;
+      }
+      window.addEventListener("scroll", updateScrollProgress, { passive: true });
+      window.addEventListener("resize", updateScrollProgress, { passive: true });
+
+      function revealElement(el, delayMs = 0) {
+        if (!el || el.dataset.rvDone === "1") return;
+        el.dataset.rvDone = "1";
+        el.classList.remove("rv-wait");
+        el.style.animationDelay = `${delayMs}ms`;
+        el.classList.add("rv-go");
+        el.addEventListener("animationend", function cleanup() {
+          el.classList.remove("rv-go");
+          el.style.animationDelay = "";
+          el.removeEventListener("animationend", cleanup);
+        });
+      }
+
+      const revealObserver = (typeof IntersectionObserver !== "undefined")
+        ? new IntersectionObserver(entries => {
+            let stagger = 0;
+            entries.forEach(entry => {
+              if (!entry.isIntersecting) return;
+              const el = entry.target;
+              revealObserver.unobserve(el);
+              revealElement(el, Math.min(stagger * 65, 280));
+              stagger++;
+            });
+          }, { threshold: 0.08, rootMargin: "0px 0px -24px 0px" })
+        : null;
+
+      function triggerPageReveals(pageId) {
+        const scope = pageId ? document.getElementById(pageId) : document;
+        if (!scope) return;
+        const targets = scope.querySelectorAll(
+          ".park-card, .fs-panel, .fs .grid2 .m, .info-box, .tm-showcase > div, .tm-hint, .dk"
+        );
+        if (prefersReducedMotion() || !revealObserver) {
+          targets.forEach(el => {
+            el.classList.remove("rv-wait");
+            el.dataset.rvDone = "1";
+          });
+          return;
+        }
+        let visIdx = 0;
+        targets.forEach(el => {
+          if (el.dataset.rvDone === "1") return;
+          const rect = el.getBoundingClientRect();
+          if (rect.top < window.innerHeight + 40 && rect.bottom > 0) {
+            revealElement(el, Math.min(visIdx * 70, 320));
+            visIdx++;
+          } else {
+            el.classList.add("rv-wait");
+            revealObserver.observe(el);
+          }
+        });
+      }
+
+      /* ============================
+         3. THEME & MOBILE MENU
+         ============================ */
+      const themeToggle = document.getElementById("themeToggle");
+
+      function applyTheme(theme) {
+        document.documentElement.setAttribute("data-theme", theme);
+        themeToggle.textContent = theme === "dark" ? "☀️" : "🌙";
+        try { localStorage.setItem("smaforest_theme", theme); } catch (e) {}
+      }
+
+      const savedTheme = (() => {
+        try { return localStorage.getItem("smaforest_theme"); } catch (e) { return null; }
+      })();
+      applyTheme(savedTheme || (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"));
+
+      themeToggle.addEventListener("click", () => {
+        const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+        applyTheme(next);
+        showToast(next === "dark" ? "Mode gelap diaktifkan." : "Mode terang diaktifkan.");
+      });
+
+      const navEl = document.getElementById("nav");
+
+      /* ============================
+         4. LEAFLET SAFE MAP CONTROLLERS
+         ============================ */
+      const BASEMAP_DEFS = [
+        { id: "satelit", label: "Satelit Esri" },
+        { id: "osm", label: "Peta Jalan OSM" },
+        { id: "topo", label: "Topografi" },
+        { id: "voyager", label: "Voyager" },
+        { id: "dark", label: "Gelap" },
+        { id: "light", label: "Terang" },
+        { id: "modis", label: "NASA MODIS" }
+      ];
+
+      function buildBaseLayer(id) {
+        if (id === "osm") {
+          return L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+            maxZoom: 19,
+            attribution: "© OpenStreetMap"
+          });
+        }
+        if (id === "topo") {
+          return L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png", {
+            maxZoom: 17,
+            attribution: "© OpenTopoMap"
+          });
+        }
+        if (id === "voyager") {
+          return L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", {
+            maxZoom: 19,
+            attribution: "© CartoDB"
+          });
+        }
+        if (id === "dark") {
+          return L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", {
+            maxZoom: 19,
+            attribution: "© CartoDB"
+          });
+        }
+        if (id === "light") {
+          return L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png", {
+            maxZoom: 19,
+            attribution: "© CartoDB"
+          });
+        }
+        if (id === "modis") {
+          return L.tileLayer(
+            `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/MODIS_Terra_CorrectedReflectance_TrueColor/default/${gibsDate}/GoogleMapsCompatible_Level9/{z}/{y}/{x}.jpg`,
+            {
+              maxZoom: 12,
+              maxNativeZoom: 9,
+              attribution: `NASA GIBS MODIS (${gibsDate})`
+            }
+          );
+        }
+        return L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
+          maxZoom: 18,
+          attribution: "Tiles © Esri"
+        });
+      }
+
+      function createMapController(containerId) {
+        const el = document.getElementById(containerId);
+        if (!el || typeof L === "undefined") {
+          if (el) {
+            el.innerHTML = `<div style="display:flex;align-items:center;justify-content:center;height:100%;padding:20px;text-align:center;color:#475569;font-size:13px;">Peta satelit Leaflet memerlukan koneksi internet ke CDN. Anda tetap dapat memakai tombol <strong>Buka NASA Worldview ↗</strong>.</div>`;
+          }
+          return null;
+        }
+
+        const map = L.map(el, {
+          center: [-2.2, 117.5],
+          zoom: 5,
+          zoomControl: true,
+          scrollWheelZoom: false
+        });
+
+        let baseLayer = buildBaseLayer(currentBasemap).addTo(map);
+        const labelLayer = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}", { maxZoom: 18 });
+        const roadLayer = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}", { maxZoom: 18, opacity: 0.78 });
+        let viirsLayer = L.tileLayer.wms("https://gibs.earthdata.nasa.gov/wms/epsg3857/best/wms.cgi", {
+          layers: "VIIRS_NOAA20_Thermal_Anomalies_375m_All",
+          format: "image/png",
+          transparent: true,
+          time: gibsDate,
+          attribution: `NASA GIBS VIIRS (${gibsDate})`
+        });
+        const nodeGroup = L.layerGroup();
+
+        let pendingView = null;
+
+        function isVisible() {
+          return el.offsetParent !== null && el.clientWidth > 0 && el.clientHeight > 0;
+        }
+
+        function stop() {
+          try { map.stop(); } catch (e) {}
+        }
+
+        function moveTo(lat, lon, zoom, animate = true) {
+          const nLat = Number(lat);
+          const nLon = Number(lon);
+          const nZoom = Number(zoom);
+          if (!Number.isFinite(nLat) || !Number.isFinite(nLon) || !Number.isFinite(nZoom)) return;
+          stop();
+          if (!isVisible()) {
+            pendingView = { lat: nLat, lon: nLon, zoom: nZoom };
+            return;
+          }
+          pendingView = null;
+          try {
+            if (animate) map.flyTo([nLat, nLon], nZoom, { duration: 0.7 });
+            else map.setView([nLat, nLon], nZoom, { animate: false });
+          } catch (e) {
+            try { map.setView([nLat, nLon], nZoom, { animate: false }); } catch (err) {}
+          }
+        }
+
+        function invalidate() {
+          if (!isVisible()) return;
+          try { map.invalidateSize({ animate: false }); } catch (e) {}
+        }
+
+        function reveal() {
+          if (!isVisible()) return;
+          invalidate();
+          if (pendingView) {
+            const v = pendingView;
+            pendingView = null;
+            try { map.setView([v.lat, v.lon], v.zoom, { animate: false }); } catch (e) {}
+          }
+        }
+
+        function syncLayers() {
+          try { map.removeLayer(baseLayer); } catch (e) {}
+          baseLayer = buildBaseLayer(currentBasemap).addTo(map);
+
+          if (overlayState.labels) { if (!map.hasLayer(labelLayer)) labelLayer.addTo(map); }
+          else { if (map.hasLayer(labelLayer)) map.removeLayer(labelLayer); }
+
+          if (overlayState.roads) { if (!map.hasLayer(roadLayer)) roadLayer.addTo(map); }
+          else { if (map.hasLayer(roadLayer)) map.removeLayer(roadLayer); }
+
+          if (map.hasLayer(viirsLayer)) map.removeLayer(viirsLayer);
+          viirsLayer = L.tileLayer.wms("https://gibs.earthdata.nasa.gov/wms/epsg3857/best/wms.cgi", {
+            layers: "VIIRS_NOAA20_Thermal_Anomalies_375m_All",
+            format: "image/png",
+            transparent: true,
+            time: gibsDate,
+            attribution: `NASA GIBS VIIRS (${gibsDate})`
+          });
+          if (overlayState.viirs) viirsLayer.addTo(map);
+
+          if (overlayState.nodes) { if (!map.hasLayer(nodeGroup)) nodeGroup.addTo(map); }
+          else { if (map.hasLayer(nodeGroup)) map.removeLayer(nodeGroup); }
+        }
+
+        function renderMarkers() {
+          nodeGroup.clearLayers();
+          NODES.forEach(n => {
+            const reg = REGIONS[n.reg];
+            const color = n.status === "siaga" ? "#e08a2c" : n.status === "offline" ? "#707070" : "#3f6b57";
+            const cls = n.status === "siaga" ? "sensor-marker pulse" : "sensor-marker";
+            const icon = L.divIcon({
+              className: "",
+              html: `<div class="${cls}" style="background:${color};position:relative;">${n.id.replace("N-", "")}</div>`,
+              iconSize: [24, 24],
+              iconAnchor: [12, 12]
+            });
+
+            const statusTxt = n.status === "siaga" ? "Siaga" : n.status === "offline" ? "Offline" : "Normal";
+            const popupHtml = `
+              <div style="font-family:Inter,sans-serif;min-width:170px;font-size:12px;">
+                <b style="font-size:13.5px;">Node ${n.id}</b> · <span style="color:${color};font-weight:700;">${statusTxt}</span>
+                <div style="color:#556;margin:2px 0 6px;">${reg.name}</div>
+                ${n.status === "offline"
+                  ? `<div style="color:#888;">Koneksi LoRa terputus (Baterai ${n.bat}%).</div>`
+                  : `<div>CO: <b>${n.co} ppm</b> · CO₂: <b>${n.co2} ppm</b></div>
+                     <div>H₂: <b>${fmtNum(n.h2, 1)} ppm</b> · Suhu: <b>${fmtNum(n.temp, 1)}°C</b></div>
+                     <div>Lembap: <b>${Math.round(n.hum)}%</b> · Baterai: <b>${n.bat}%</b></div>`
+                }
+                <button type="button" onclick="window.__openNode('${n.id}')" style="margin-top:8px;width:100%;padding:5px 8px;border:0;border-radius:6px;background:#1d3c2f;color:#fff;font-size:11.5px;font-weight:600;cursor:pointer;">Lihat Detail Node</button>
+              </div>`;
+
+            L.marker([n.lat, n.lon], { icon }).bindPopup(popupHtml).addTo(nodeGroup);
+          });
+        }
+
+        syncLayers();
+        renderMarkers();
+
+        return { map, moveTo, invalidate, reveal, stop, syncLayers, renderMarkers };
+      }
+
+      const mapSummaryCtrl = createMapController("mapSummary");
+      const mapMonitorCtrl = createMapController("mapMonitor");
+      const allMaps = [mapSummaryCtrl, mapMonitorCtrl].filter(Boolean);
+
+      function renderToolbar(targetId) {
+        const el = document.getElementById(targetId);
+        if (!el) return;
+        const baseButtons = BASEMAP_DEFS.map(b =>
+          `<button type="button" class="pill-btn ${currentBasemap === b.id ? "active" : ""}" data-base="${b.id}">${b.label}</button>`
+        ).join("");
+
+        el.innerHTML = `
+          <div class="tb-row">
+            <span class="tb-label">Basemap:</span>
+            ${baseButtons}
+          </div>
+          <div class="tb-row">
+            <span class="tb-label">Overlay:</span>
+            <label class="pill-btn"><input type="checkbox" data-ov="labels" ${overlayState.labels ? "checked" : ""}> Label &amp; Batas</label>
+            <label class="pill-btn"><input type="checkbox" data-ov="roads" ${overlayState.roads ? "checked" : ""}> Jalan</label>
+            <label class="pill-btn"><input type="checkbox" data-ov="viirs" ${overlayState.viirs ? "checked" : ""}> Titik Panas NASA VIIRS</label>
+            <label class="pill-btn"><input type="checkbox" data-ov="nodes" ${overlayState.nodes ? "checked" : ""}> Node Sensor</label>
+            <span style="margin-left:auto;display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <span class="tb-label" style="margin:0;">Tanggal NASA:</span>
+              <input type="date" class="date-input" data-gibs-date value="${gibsDate}" max="${new Date().toISOString().slice(0, 10)}">
+              <button type="button" class="pill-btn" data-action="indo">🇮🇩 Indonesia</button>
+              <button type="button" class="pill-btn" data-action="focus">🎯 Fokus Wilayah</button>
+            </span>
+          </div>`;
+
+        el.querySelectorAll("[data-base]").forEach(btn => {
+          btn.addEventListener("click", () => {
+            currentBasemap = btn.dataset.base;
+            syncAllToolbars();
+            allMaps.forEach(c => c.syncLayers());
+            showToast(`Layer peta diubah ke ${btn.textContent}.`);
+          });
+        });
+
+        el.querySelectorAll("[data-ov]").forEach(chk => {
+          chk.addEventListener("change", () => {
+            overlayState[chk.dataset.ov] = chk.checked;
+            syncAllToolbars();
+            allMaps.forEach(c => c.syncLayers());
+          });
+        });
+
+        const dateInp = el.querySelector("[data-gibs-date]");
+        dateInp.addEventListener("change", () => {
+          if (!dateInp.value) return;
+          gibsDate = dateInp.value;
+          syncAllToolbars();
+          allMaps.forEach(c => c.syncLayers());
+          showToast(`Tanggal citra NASA GIBS diset ke ${gibsDate}.`);
+        });
+
+        el.querySelector('[data-action="indo"]').addEventListener("click", () => {
+          allMaps.forEach(c => c.moveTo(-2.2, 117.5, 5, true));
+        });
+
+        el.querySelector('[data-action="focus"]').addEventListener("click", () => {
+          const r = REGIONS[currentRegionId];
+          allMaps.forEach(c => c.moveTo(r.lat, r.lon, r.zoom, true));
+        });
+      }
+
+      function syncAllToolbars() {
+        renderToolbar("toolbarSummary");
+        renderToolbar("toolbarMonitor");
+      }
+
+      syncAllToolbars();
+
+      // Iframe NASA toggle
+      const toggleIframeBtn = document.getElementById("toggleIframeBtn");
+      const nasaIframeWrap = document.getElementById("nasaIframeWrap");
+      const nasaIframe = document.getElementById("nasaIframe");
+      const iframeNote = document.getElementById("iframeNote");
+      const mapSummaryWrap = document.getElementById("mapSummaryWrap");
+      let iframeActive = false;
+
+      toggleIframeBtn.addEventListener("click", () => {
+        iframeActive = !iframeActive;
+        if (iframeActive) {
+          if (!nasaIframe.src) nasaIframe.src = NASA_WORLDVIEW_URL;
+          mapSummaryWrap.style.display = "none";
+          nasaIframeWrap.classList.add("open");
+          iframeNote.classList.add("open");
+          toggleIframeBtn.textContent = "🗺 Kembali ke Peta Interaktif";
+        } else {
+          nasaIframeWrap.classList.remove("open");
+          iframeNote.classList.remove("open");
+          mapSummaryWrap.style.display = "block";
+          toggleIframeBtn.textContent = "🛰 Coba Tampilkan Iframe NASA";
+          setTimeout(() => { if (mapSummaryCtrl) mapSummaryCtrl.reveal(); }, 80);
+        }
+      });
+
+      window.addEventListener("resize", () => {
+        allMaps.forEach(c => c.invalidate());
+      });
+
+      /* ============================
+         5. OPEN-METEO REAL WEATHER API
+         ============================ */
+      async function fetchWeatherForRegion(regionId) {
+        const reg = REGIONS[regionId];
+        const lblSuhu = document.getElementById("lblSuhu");
+        const valSuhu = document.getElementById("valSuhu");
+        const subSuhu = document.getElementById("subSuhu");
+        const valHujan = document.getElementById("valHujan");
+        const subHujan = document.getElementById("subHujan");
+        const valLembap = document.getElementById("valLembap");
+        const subLembap = document.getElementById("subLembap");
+        const kpiTempPeta = document.getElementById("kpiTempPeta");
+
+        lblSuhu.textContent = reg.isNational ? "Suhu rata-rata nasional" : `Suhu udara (${reg.name.split(" (")[0]})`;
+        subSuhu.textContent = "● Mengambil data Open-Meteo…";
+        subHujan.textContent = "● Mengambil data Open-Meteo…";
+        subLembap.textContent = "● Mengambil data Open-Meteo…";
+
+        try {
+          let temp = 0;
+          let hum = 0;
+          let rain = 0;
+
+          if (reg.isNational) {
+            const lats = NATIONAL_WEATHER_POINTS.map(p => p.lat).join(",");
+            const lons = NATIONAL_WEATHER_POINTS.map(p => p.lon).join(",");
+            const url = `https://api.open-meteo.com/v1/forecast?latitude=${lats}&longitude=${lons}&current=temperature_2m,relative_humidity_2m&daily=precipitation_sum&forecast_days=1&timezone=Asia%2FJakarta`;
+            const res = await fetch(url);
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            const data = await res.json();
+            const arr = Array.isArray(data) ? data : [data];
+            arr.forEach(item => {
+              temp += item.current.temperature_2m;
+              hum += item.current.relative_humidity_2m;
+              rain += (item.daily && item.daily.precipitation_sum ? item.daily.precipitation_sum[0] : 0);
+            });
+            temp /= arr.length;
+            hum /= arr.length;
+            rain /= arr.length;
+          } else {
+            const url = `https://api.open-meteo.com/v1/forecast?latitude=${reg.lat}&longitude=${reg.lon}&current=temperature_2m,relative_humidity_2m&daily=precipitation_sum&forecast_days=1&timezone=Asia%2FJakarta`;
+            const res = await fetch(url);
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            const data = await res.json();
+            temp = data.current.temperature_2m;
+            hum = data.current.relative_humidity_2m;
+            rain = (data.daily && data.daily.precipitation_sum ? data.daily.precipitation_sum[0] : 0);
+          }
+
+          latestWeather = { temp, hum, rain, ok: true };
+          const jam = timeNowWIB();
+
+          animateNumber(valSuhu, temp, 1, "°C", 650);
+          subSuhu.textContent = reg.isNational ? `● Rata-rata 5 titik pulau · ${jam}` : `● Aktual Open-Meteo · ${jam}`;
+
+          animateNumber(valHujan, rain, 1, "mm/hari", 650);
+          subHujan.textContent = rain >= 10 ? "● Potensi hujan sedang–lebat" : rain > 0.5 ? "● Potensi hujan ringan" : "● Cerah / minim curah hujan";
+
+          animateNumber(valLembap, hum, 0, "%", 650);
+          subLembap.textContent = hum < 55 ? "● Udara kering, waspadai kebakaran" : "● Kelembapan relatif cukup aman";
+
+          animateNumber(kpiTempPeta, temp, 1, "°C", 650);
+          updateAllMetrics();
+        } catch (err) {
+          latestWeather = { temp: 30.8, hum: 64, rain: 2.4, ok: false };
+          animateNumber(valSuhu, latestWeather.temp, 1, "°C", 500);
+          subSuhu.textContent = "● Mode offline (data estimasi cadangan)";
+          animateNumber(valHujan, latestWeather.rain, 1, "mm/hari", 500);
+          subHujan.textContent = "● Gagal menjangkau Open-Meteo";
+          animateNumber(valLembap, latestWeather.hum, 0, "%", 500);
+          subLembap.textContent = "● Mode offline (data estimasi cadangan)";
+          animateNumber(kpiTempPeta, latestWeather.temp, 1, "°C", 500);
+          updateAllMetrics();
+        }
+      }
+
+      document.getElementById("refreshWeatherBtn").addEventListener("click", () => {
+        fetchWeatherForRegion(currentRegionId);
+        pushActivity("Cuaca disegarkan", `Data terbaru diminta untuk ${REGIONS[currentRegionId].name}.`, "ok");
+        showToast("Memuat data cuaca terbaru dari Open-Meteo…");
+      });
+
+      /* ============================
+         6. REGION SELECTOR
+         ============================ */
+      const regionSelect = document.getElementById("regionSelect");
+      regionSelect.innerHTML = Object.values(REGIONS).map(r =>
+        `<option value="${r.id}">${r.name}</option>`
+      ).join("");
+
+      function setRegion(regionId, switchToMap = false) {
+        if (!REGIONS[regionId]) return;
+        currentRegionId = regionId;
+        regionSelect.value = regionId;
+        const r = REGIONS[regionId];
+
+        if (switchToMap) {
+          location.hash = "#peta";
+        }
+        allMaps.forEach(c => c.moveTo(r.lat, r.lon, r.zoom, true));
+        fetchWeatherForRegion(regionId);
+        renderTable();
+        renderReport();
+        updateAllMetrics();
+        showToast(`Wilayah aktif: ${r.name}`);
+      }
+
+      regionSelect.addEventListener("change", () => setRegion(regionSelect.value, false));
+
+      /* ============================
+         7. METRICS, AI CHART & ALERTS
+         ============================ */
+      function getVisibleNodes() {
+        return currentRegionId === "nasional"
+          ? NODES
+          : NODES.filter(n => n.reg === currentRegionId);
+      }
+
+      function computeRiskIndex(nodes) {
+        const active = nodes.filter(n => n.status !== "offline");
+        if (!active.length) return 35;
+        const avgCo = active.reduce((s, n) => s + n.co, 0) / active.length;
+        const avgTemp = active.reduce((s, n) => s + n.temp, 0) / active.length;
+        const avgHum = active.reduce((s, n) => s + n.hum, 0) / active.length;
+        const weatherTemp = latestWeather.temp !== null ? latestWeather.temp : avgTemp;
+        const weatherHum = latestWeather.hum !== null ? latestWeather.hum : avgHum;
+        const rainPenalty = latestWeather.rain ? Math.min(18, latestWeather.rain * 1.1) : 0;
+        const raw = (avgCo * 0.95) + ((weatherTemp - 20) * 2.1) + ((85 - weatherHum) * 0.52) - rainPenalty;
+        return Math.max(12, Math.min(96, Math.round(raw)));
+      }
+
+      let chartPoints = [];
+
+      function renderRiskChart(baseRisk, animateDraw = true) {
+        const svg = document.getElementById("riskSvg");
+        const labels = ["10.00", "14.00", "18.00", "22.00", "02.00", "06.00", "10.00"];
+        const offsets = [0, 11, 5, -14, -22, -11, -3];
+        const xs = [32, 96, 160, 224, 288, 352, 416];
+
+        chartPoints = labels.map((lbl, idx) => {
+          const val = Math.max(8, Math.min(98, baseRisk + offsets[idx]));
+          const y = 132 - (val / 100) * 116;
+          return { x: xs[idx], y, val, lbl };
+        });
+
+        const linePath = chartPoints.map((p, i) => `${i === 0 ? "M" : "L"}${p.x} ${p.y.toFixed(1)}`).join(" ");
+        const areaPath = `${linePath} L416 132 L32 132 Z`;
+        const dots = chartPoints.map((p, i) =>
+          `<circle class="risk-dot" cx="${p.x}" cy="${p.y.toFixed(1)}" r="4.5" fill="#d9772b" stroke="#fff" stroke-width="1.5" style="cursor:pointer;" data-pt="${i}"/>`
+        ).join("");
+        const xTexts = chartPoints.map(p =>
+          `<text x="${p.x}" y="152" text-anchor="middle">${p.lbl}</text>`
+        ).join("");
+
+        svg.innerHTML = `
+          <g stroke="#8a9a90" stroke-opacity="0.3">
+            <path d="M32 16h396M32 45h396M32 74h396M32 103h396M32 132h396"/>
+          </g>
+          <g font-size="9.5" fill="#727b71">
+            <text x="4" y="19">100</text>
+            <text x="10" y="48">75</text>
+            <text x="10" y="77">50</text>
+            <text x="10" y="106">25</text>
+            <text x="16" y="135">0</text>
+          </g>
+          <path d="M32 45h396" stroke="#bd501e" stroke-dasharray="4 4" stroke-width="1.2"/>
+          <path class="${animateDraw ? "risk-area-fade" : ""}" d="${areaPath}" fill="#e8a14a" fill-opacity="0.18"/>
+          <path class="risk-line-draw" d="${linePath}" fill="none" stroke="#d9772b" stroke-width="2.4" stroke-linejoin="round"/>
+          ${dots}
+          <g font-size="9.5" fill="#727b71">${xTexts}</g>`;
+
+        if (animateDraw && !prefersReducedMotion()) {
+          const lineEl = svg.querySelector(".risk-line-draw");
+          if (lineEl && typeof lineEl.getTotalLength === "function") {
+            const len = lineEl.getTotalLength();
+            lineEl.style.strokeDasharray = `${len}`;
+            lineEl.style.strokeDashoffset = `${len}`;
+            void lineEl.getBoundingClientRect();
+            lineEl.style.transition = "stroke-dashoffset 0.9s cubic-bezier(0.22, 1, 0.36, 1)";
+            lineEl.style.strokeDashoffset = "0";
+          }
+        }
+
+        const tip = document.getElementById("chartTip");
+        svg.querySelectorAll("[data-pt]").forEach(circle => {
+          const showTip = () => {
+            const p = chartPoints[Number(circle.dataset.pt)];
+            const svgRect = svg.getBoundingClientRect();
+            const wrapRect = svg.parentElement.getBoundingClientRect();
+            const leftPx = ((p.x / 460) * svgRect.width) + (svgRect.left - wrapRect.left);
+            const topPx = ((p.y / 175) * svgRect.height) + (svgRect.top - wrapRect.top);
+            tip.style.left = `${leftPx}px`;
+            tip.style.top = `${topPx}px`;
+            tip.textContent = `${p.lbl} WIB · Risiko ${p.val}/100`;
+            tip.style.opacity = "1";
+          };
+          circle.addEventListener("mouseenter", showTip);
+          circle.addEventListener("click", showTip);
+          circle.addEventListener("mouseleave", () => { tip.style.opacity = "0"; });
+        });
+      }
+
+      function updateAllMetrics() {
+        const scoped = getVisibleNodes();
+        const connected = scoped.filter(n => n.status !== "offline").length;
+        const offline = scoped.filter(n => n.status === "offline").length;
+        const alertNodes = scoped.filter(n => n.status === "siaga");
+        const totalAlerts = NODES.filter(n => n.status === "siaga").length;
+        const risk = computeRiskIndex(scoped);
+
+        const alertBadgeEl = document.getElementById("alertBadge");
+        alertBadgeEl.textContent = String(totalAlerts);
+        alertBadgeEl.classList.toggle("alert-pulse", totalAlerts > 0);
+        document.getElementById("kpiConnected").innerHTML = `${connected}<span>/ ${scoped.length}</span>`;
+        document.getElementById("kpiOfflineSub").textContent = `● ${offline} node offline`;
+        document.getElementById("kpiAlert").innerHTML = `${alertNodes.length}<span>node</span>`;
+        animateNumber(document.getElementById("kpiRisk"), risk, 0, "/ 100", liveTimer ? 360 : 600);
+
+        document.getElementById("summaryNodeCount").textContent = `${NODES.length} node aktif nasional`;
+        document.getElementById("petaNodeCount").textContent = `${scoped.length} node pada cakupan wilayah ini`;
+
+        const alertBannerEl = document.getElementById("alertBanner");
+        alertBannerEl.classList.toggle("is-alert", alertNodes.length > 0);
+        const bannerTitle = document.getElementById("alertBannerTitle");
+        const bannerDesc = document.getElementById("alertBannerDesc");
+        if (alertNodes.length > 0) {
+          const names = alertNodes.map(n => `${n.id} (${REGIONS[n.reg].name.split(" (")[0]})`).join(", ");
+          bannerTitle.textContent = `Peningkatan risiko terdeteksi pada ${alertNodes.length} node siaga`;
+          bannerDesc.textContent = `Prioritaskan pemeriksaan lapangan untuk: ${names}.`;
+        } else {
+          bannerTitle.textContent = `Seluruh node aktif di ${REGIONS[currentRegionId].name} berstatus normal`;
+          bannerDesc.textContent = "Tidak ada anomali CO/suhu tinggi terdeteksi pada siklus simulasi saat ini.";
+        }
+
+        const peak = Math.min(98, risk + 11);
+        document.getElementById("chartHeadline").textContent = peak >= 70 ? "Risiko meningkat siang ini" : "Risiko terpantau rendah–sedang";
+        document.getElementById("chartPeakText").textContent = `Puncak ${peak}/100 pada pukul 14.00 WIB`;
+
+        const recTextEl = document.getElementById("recText");
+        if (alertNodes.length > 0) {
+          const top = alertNodes[0];
+          recTextEl.textContent = `Prioritaskan patroli ${REGIONS[top.reg].name.split(" (")[0]} (sekitar Node ${top.id}) sebelum pukul 14.00 WIB dan siagakan tim pemadam darat.`;
+        } else {
+          recTextEl.textContent = `Pertahankan pemantauan rutin pada ${REGIONS[currentRegionId].name} dan pastikan pasokan baterai node surya stabil.`;
+        }
+
+        renderRiskChart(risk, !liveTimer);
+        document.getElementById("activityDate").textContent = `Hari ini · ${dateNowID()}`;
+        document.getElementById("footerTime").textContent = `Terakhir diperbarui ${timeNowWIB()} · IoT → LoRa → AI → GPS`;
+      }
+
+      /* ============================
+         8. TABLE, SEARCH, FILTER, SORT
+         ============================ */
+      const sensorSearch = document.getElementById("sensorSearch");
+
+      function statusTag(status) {
+        if (status === "siaga") return `<span class="tag tag-sg">Siaga</span>`;
+        if (status === "offline") return `<span class="tag tag-off">Offline</span>`;
+        return `<span class="tag tag-nm">Normal</span>`;
+      }
+
+      function renderTable() {
+        const q = sensorSearch.value.trim().toLowerCase();
+        let rows = getVisibleNodes().filter(n => {
+          if (currentFilter !== "all" && n.status !== currentFilter) return false;
+          if (q) {
+            const regName = REGIONS[n.reg].name.toLowerCase();
+            return n.id.toLowerCase().includes(q) || regName.includes(q);
+          }
+          return true;
+        });
+
+        rows = rows.slice().sort((a, b) => {
+          const k = currentSort.key;
+          const va = a[k];
+          const vb = b[k];
+          if (typeof va === "string") {
+            return currentSort.asc ? va.localeCompare(vb) : vb.localeCompare(va);
+          }
+          return currentSort.asc ? va - vb : vb - va;
+        });
+
+        const tbody = document.getElementById("sensorTableBody");
+        if (!rows.length) {
+          tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:var(--mute);padding:20px;">Tidak ada sensor yang cocok dengan pencarian/filter.</td></tr>`;
+          return;
+        }
+
+        tbody.innerHTML = rows.map(n => `
+          <tr class="${n.status === "siaga" ? "alert-row" : ""}" data-node="${n.id}">
+            <td><b>${n.id}</b><br><small style="color:var(--mute);">${REGIONS[n.reg].name.split(" (")[0]}</small></td>
+            <td style="${n.status === "siaga" ? "color:var(--warn);font-weight:700;" : ""}">${n.status === "offline" ? "—" : `${n.co} ppm`}</td>
+            <td>${n.status === "offline" ? "—" : `${n.co2} ppm`}</td>
+            <td>${n.status === "offline" ? "—" : `${fmtNum(n.h2, 1)} ppm`}</td>
+            <td>${n.status === "offline" ? "—" : `${fmtNum(n.temp, 1)}°C`}</td>
+            <td>${n.status === "offline" ? "—" : `${Math.round(n.hum)}%`}</td>
+            <td>${statusTag(n.status)}</td>
+          </tr>`).join("");
+
+        tbody.querySelectorAll("tr[data-node]").forEach(tr => {
+          tr.addEventListener("click", () => window.__openNode(tr.dataset.node));
+        });
+      }
+
+      sensorSearch.addEventListener("input", renderTable);
+
+      document.querySelectorAll("[data-filter]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          currentFilter = btn.dataset.filter;
+          document.querySelectorAll("[data-filter]").forEach(b => b.classList.toggle("active", b === btn));
+          renderTable();
+        });
+      });
+
+      document.querySelectorAll("th.sortable").forEach(th => {
+        th.addEventListener("click", () => {
+          const k = th.dataset.sort;
+          if (currentSort.key === k) currentSort.asc = !currentSort.asc;
+          else currentSort = { key: k, asc: k === "id" || k === "status" };
+          renderTable();
+        });
+      });
+
+      function renderActivities() {
+        document.getElementById("activityFeed").innerHTML = ACTIVITIES.map(a => {
+          const icon = a.kind === "warn" ? "⚠️" : a.kind === "off" ? "📡" : "✓";
+          const cls = a.kind === "warn" ? "" : a.kind === "off" ? "off" : "ok";
+          return `<div class="act">
+            <div class="ic ${cls}">${icon}</div>
+            <div><b>${a.title}</b><small>${a.desc}</small></div>
+            <time>${a.time}</time>
+          </div>`;
+        }).join("");
+      }
+
+      /* ============================
+         9. LIVE SIMULATION TOGGLE
+         ============================ */
+      const liveSimBtn = document.getElementById("liveSimBtn");
+
+      function tickSimulation() {
+        NODES.forEach(n => {
+          if (n.status === "offline") return;
+          n.co = Math.max(5, Math.min(62, Math.round(n.co + (Math.random() * 6 - 3))));
+          n.co2 = Math.max(395, Math.min(680, Math.round(n.co2 + (Math.random() * 14 - 7))));
+          n.h2 = Math.max(0.2, Math.min(6.0, Number((n.h2 + (Math.random() * 0.4 - 0.2)).toFixed(1))));
+          n.temp = Math.max(20, Math.min(41, Number((n.temp + (Math.random() * 0.6 - 0.3)).toFixed(1))));
+          n.hum = Math.max(25, Math.min(92, Math.round(n.hum + (Math.random() * 4 - 2))));
+          const prev = n.status;
+          n.status = (n.co >= 32 || n.temp >= 36) ? "siaga" : "normal";
+          if (prev !== n.status && n.status === "siaga") {
+            pushActivity(`Node ${n.id} masuk Siaga`, `CO ${n.co} ppm / suhu ${fmtNum(n.temp, 1)}°C di ${REGIONS[n.reg].name.split(" (")[0]}.`, "warn");
+          }
+        });
+        renderTable();
+        renderReport();
+        updateAllMetrics();
+        allMaps.forEach(c => c.renderMarkers());
+      }
+
+      liveSimBtn.addEventListener("click", () => {
+        if (liveTimer) {
+          clearInterval(liveTimer);
+          liveTimer = null;
+          liveSimBtn.textContent = "▶ Live Sim";
+          liveSimBtn.classList.remove("active");
+          showToast("Simulasi sensor live dihentikan.");
+        } else {
+          liveTimer = setInterval(tickSimulation, 3000);
+          liveSimBtn.textContent = "⏸ Stop Sim";
+          liveSimBtn.classList.add("active");
+          tickSimulation();
+          showToast("Simulasi sensor live berjalan (tiap 3 detik).");
+        }
+      });
+
+      /* ============================
+         10. FIRE-SENSE SVG & PHOTO
+         ============================ */
+      function setActivePart(part) {
+        document.querySelectorAll(".svg-part, .comp-item").forEach(el => {
+          el.classList.toggle("active", el.dataset.part === String(part));
+        });
+      }
+
+      document.querySelectorAll(".svg-part, .comp-item").forEach(el => {
+        el.addEventListener("click", () => setActivePart(el.dataset.part));
+        el.addEventListener("mouseenter", () => setActivePart(el.dataset.part));
+      });
+
+      const fsPhotoInput = document.getElementById("fsPhotoInput");
+      const fsPhotoPreview = document.getElementById("fsPhotoPreview");
+      const fsSvg = document.getElementById("fsSvg");
+      const fsResetSvgBtn = document.getElementById("fsResetSvgBtn");
+
+      fsPhotoInput.addEventListener("change", () => {
+        const file = fsPhotoInput.files && fsPhotoInput.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = ev => {
+          fsPhotoPreview.src = ev.target.result;
+          fsPhotoPreview.style.display = "block";
+          fsSvg.style.display = "none";
+          fsResetSvgBtn.style.display = "inline-flex";
+          showToast("Foto lokal berhasil dipratinjau.");
+        };
+        reader.readAsDataURL(file);
+      });
+
+      fsResetSvgBtn.addEventListener("click", () => {
+        fsPhotoPreview.style.display = "none";
+        fsPhotoPreview.removeAttribute("src");
+        fsSvg.style.display = "block";
+        fsResetSvgBtn.style.display = "none";
+        fsPhotoInput.value = "";
+      });
+
+      /* ============================
+         11. INFORMASI & PARKS
+         ============================ */
+      const PARK_LIST = Object.values(REGIONS).filter(r => !r.isNational);
+      const ISLANDS = ["Semua", "Sumatra", "Jawa & Bali", "Nusa Tenggara", "Kalimantan", "Sulawesi", "Papua"];
+      let selectedIsland = "Semua";
+
+      function renderIslandFilters() {
+        document.getElementById("islandFilters").innerHTML = ISLANDS.map(isl =>
+          `<button type="button" class="pill-btn ${selectedIsland === isl ? "active" : ""}" data-isl="${isl}">${isl}</button>`
+        ).join("");
+        document.querySelectorAll("[data-isl]").forEach(btn => {
+          btn.addEventListener("click", () => {
+            selectedIsland = btn.dataset.isl;
+            renderIslandFilters();
+            renderParks();
+          });
+        });
+      }
+
+      function renderParks() {
+        const list = selectedIsland === "Semua" ? PARK_LIST : PARK_LIST.filter(p => p.island === selectedIsland);
+        document.getElementById("parkGrid").innerHTML = list.map(p => {
+          const cnt = NODES.filter(n => n.reg === p.id).length;
+          const siagaCnt = NODES.filter(n => n.reg === p.id && n.status === "siaga").length;
+          return `<div class="park-card">
+            <div class="park-top">
+              <h4>${p.name.split(" (")[0]}</h4>
+              <span class="tag ${siagaCnt > 0 ? "tag-sg" : "tag-nm"}">${siagaCnt > 0 ? `${siagaCnt} Siaga` : "Normal"}</span>
+            </div>
+            <div class="park-meta">
+              <span>📍 ${p.prov}</span>
+              <span>🌲 ${p.type}</span>
+              <span>📐 ${p.area}</span>
+            </div>
+            <p>${p.desc}</p>
+            <div class="park-foot">
+              <small style="color:var(--mute);font-weight:600;">${cnt} node sensor aktif</small>
+              <button type="button" class="btn btn-primary btn-sm" data-monitor="${p.id}">Pantau wilayah ini →</button>
+            </div>
+          </div>`;
+        }).join("");
+
+        document.querySelectorAll("[data-monitor]").forEach(btn => {
+          btn.addEventListener("click", () => setRegion(btn.dataset.monitor, true));
+        });
+
+        if (location.hash === "#informasi") {
+          triggerPageReveals("informasi");
+        }
+      }
+
+      /* ============================
+         12. OUR TIM (FIGMA 1-3-2)
+         ============================ */
+      function teamCardHTML(t) {
+        const initials = t.name.split(" ").slice(0, 2).map(w => w[0]).join("").toUpperCase();
+        return `<div class="person">
+          <div class="pfp-wrap">
+            <img src="${t.photo}" alt="${t.name}" class="pfp" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';">
+            <div class="av" style="display:none;">${initials}</div>
+          </div>
+          <div class="nm">${t.name.toUpperCase()}</div>
+          <div class="rl">${t.role.toUpperCase()}</div>
+        </div>`;
+      }
+
+      const LEAF_SVG_LG = `<svg class="leaf-sway" width="150" height="140" viewBox="0 0 150 140" fill="none" aria-hidden="true">
+        <path d="M75 130C75 95 72 60 75 20" stroke="#7aa48c" stroke-width="2" stroke-linecap="round"/>
+        <path d="M74 118C52 104 38 82 32 58" stroke="#7aa48c" stroke-width="1.6" stroke-linecap="round"/>
+        <path d="M76 116C98 100 112 78 118 52" stroke="#7aa48c" stroke-width="1.6" stroke-linecap="round"/>
+        <ellipse cx="64" cy="34" rx="13" ry="6" transform="rotate(-35 64 34)" fill="#9fc2ad" fill-opacity=".65"/>
+        <ellipse cx="86" cy="32" rx="13" ry="6" transform="rotate(35 86 32)" fill="#89b29a" fill-opacity=".65"/>
+        <ellipse cx="52" cy="64" rx="14" ry="6.5" transform="rotate(-28 52 64)" fill="#78a68b" fill-opacity=".65"/>
+        <ellipse cx="98" cy="62" rx="14" ry="6.5" transform="rotate(28 98 62)" fill="#9fc2ad" fill-opacity=".65"/>
+        <ellipse cx="32" cy="54" rx="12" ry="5.5" transform="rotate(-55 32 54)" fill="#6d9c80" fill-opacity=".6"/>
+        <ellipse cx="118" cy="50" rx="12" ry="5.5" transform="rotate(55 118 50)" fill="#78a68b" fill-opacity=".6"/>
+        <ellipse cx="44" cy="88" rx="14" ry="6" transform="rotate(-22 44 88)" fill="#9fc2ad" fill-opacity=".6"/>
+        <ellipse cx="106" cy="84" rx="14" ry="6" transform="rotate(22 106 84)" fill="#89b29a" fill-opacity=".6"/>
+        <circle cx="52" cy="20" r="2.2" fill="#d9ad43"/>
+        <circle cx="108" cy="24" r="2" fill="#89b29a"/>
+        <circle cx="24" cy="84" r="2.2" fill="#d9ad43" fill-opacity=".75"/>
+      </svg>`;
+
+      const LEAF_SVG_SM = `<svg class="leaf-sway-alt" width="92" height="84" viewBox="0 0 92 84" fill="none" aria-hidden="true" style="opacity:.75;">
+        <path d="M46 78C46 56 44 36 46 14" stroke="#85ae96" stroke-width="1.6" stroke-linecap="round"/>
+        <path d="M45 68C32 58 24 46 20 32" stroke="#85ae96" stroke-width="1.3" stroke-linecap="round"/>
+        <path d="M47 68C60 58 68 46 72 32" stroke="#85ae96" stroke-width="1.3" stroke-linecap="round"/>
+        <ellipse cx="38" cy="24" rx="9" ry="4" transform="rotate(-35 38 24)" fill="#9fc2ad" fill-opacity=".65"/>
+        <ellipse cx="54" cy="24" rx="9" ry="4" transform="rotate(35 54 24)" fill="#89b29a" fill-opacity=".65"/>
+        <ellipse cx="26" cy="44" rx="10" ry="4" transform="rotate(-25 26 44)" fill="#89b29a" fill-opacity=".6"/>
+        <ellipse cx="66" cy="44" rx="10" ry="4" transform="rotate(25 66 44)" fill="#9fc2ad" fill-opacity=".6"/>
+      </svg>`;
+
+      const SENSOR_TREE_SVG = `<svg width="160" height="140" viewBox="0 0 160 140" fill="none" aria-hidden="true">
+        <path class="mini-wave w1" d="M68 30 A18 18 0 0 1 92 30" stroke="#9ab596" stroke-width="1.8" stroke-linecap="round"/>
+        <path class="mini-wave w2" d="M60 22 A28 28 0 0 1 100 22" stroke="#b6c9b2" stroke-width="1.6" stroke-linecap="round"/>
+        <rect x="28" y="96" width="3" height="32" rx="1.5" fill="#7c967a"/>
+        <ellipse cx="29.5" cy="82" rx="14" ry="25" fill="#c2d4be" fill-opacity=".8"/>
+        <rect x="128" y="92" width="3" height="36" rx="1.5" fill="#7c967a"/>
+        <ellipse cx="129.5" cy="82" rx="12" ry="20" fill="#a2bfa0" fill-opacity=".85"/>
+        <rect x="78.5" y="54" width="3" height="74" rx="1.5" fill="#82947f"/>
+        <polygon points="62,40 100,40 94,56 56,56" fill="#6d8f75" stroke="#4f6c56" stroke-width="1.2"/>
+        <line x1="74" y1="40" x2="68" y2="56" stroke="#dce7da" stroke-width="1"/>
+        <line x1="87" y1="40" x2="81" y2="56" stroke="#dce7da" stroke-width="1"/>
+        <rect x="68" y="64" width="24" height="20" rx="5" fill="#dfebd8" stroke="#6f9473" stroke-width="1.5"/>
+        <circle cx="80" cy="74" r="3" fill="#6f9473"/>
+        <path d="M44 126 Q52 114 58 126" fill="#a9c2a4"/>
+        <path d="M100 126 Q108 112 116 126" fill="#a9c2a4"/>
+      </svg>`;
+
+      document.getElementById("tm").innerHTML = `
+        <div class="tm-row-1">
+          <div class="tm-deco">${LEAF_SVG_LG}<span class="tm-pill tm-pill-green">LESTARI BERSAMA</span></div>
+          ${teamCardHTML(TEAM[0])}
+          <div class="tm-deco">${SENSOR_TREE_SVG}<span class="tm-pill tm-pill-sand">TEKNOLOGI UNTUK ALAM</span></div>
+        </div>
+        <div class="tm-row-2">
+          ${TEAM.slice(1, 4).map(teamCardHTML).join("")}
+        </div>
+        <div class="tm-row-3">
+          <div class="tm-deco">${LEAF_SVG_SM}</div>
+          ${TEAM.slice(4, 6).map(teamCardHTML).join("")}
+          <div class="tm-deco">${LEAF_SVG_SM}</div>
+        </div>`;
+
+      /* ============================
+         13. LAPORAN & EXPORT TOOLS
+         ============================ */
+      function renderReport() {
+        const scoped = getVisibleNodes();
+        const alertCount = scoped.filter(n => n.status === "siaga").length;
+        document.getElementById("repTotal").textContent = String(scoped.length);
+        document.getElementById("repScope").textContent = REGIONS[currentRegionId].name;
+        document.getElementById("repAlert").textContent = String(alertCount);
+        document.getElementById("repWeather").textContent = latestWeather.temp !== null
+          ? `${fmtNum(latestWeather.temp, 1)}°C / ${Math.round(latestWeather.hum)}%`
+          : "—";
+        document.getElementById("reportSubtitle").textContent =
+          `Cakupan: ${REGIONS[currentRegionId].name} · Diperbarui ${timeNowWIB()}`;
+
+        document.getElementById("reportTableBody").innerHTML = scoped.map(n => {
+          const r = REGIONS[n.reg];
+          return `<tr>
+            <td><b>${n.id}</b></td>
+            <td>${r.name.split(" (")[0]}</td>
+            <td>${r.island}</td>
+            <td>${n.status === "offline" ? "—" : `${n.co} ppm`}</td>
+            <td>${n.status === "offline" ? "—" : `${n.co2} ppm`}</td>
+            <td>${n.status === "offline" ? "—" : `${fmtNum(n.h2, 1)} ppm`}</td>
+            <td>${n.status === "offline" ? "—" : `${fmtNum(n.temp, 1)}°C`}</td>
+            <td>${n.status === "offline" ? "—" : `${Math.round(n.hum)}%`}</td>
+            <td>${n.bat}%</td>
+            <td>${statusTag(n.status)}</td>
+          </tr>`;
+        }).join("");
+      }
+
+      function downloadFile(filename, content, mime) {
+        const blob = new Blob([content], { type: mime });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+
+      function exportCSV() {
+        const scoped = getVisibleNodes();
+        const header = ["Node", "Taman Nasional", "Pulau", "Lat", "Lon", "CO (ppm)", "CO2 (ppm)", "H2 (ppm)", "Suhu (C)", "Kelembapan (%)", "Baterai (%)", "Status"];
+        const lines = scoped.map(n => {
+          const r = REGIONS[n.reg];
+          return [
+            n.id,
+            `"${r.name}"`,
+            r.island,
+            n.lat,
+            n.lon,
+            n.status === "offline" ? "" : n.co,
+            n.status === "offline" ? "" : n.co2,
+            n.status === "offline" ? "" : n.h2,
+            n.status === "offline" ? "" : n.temp,
+            n.status === "offline" ? "" : n.hum,
+            n.bat,
+            n.status
+          ].join(",");
+        });
+        const csv = "\uFEFF" + [header.join(","), ...lines].join("\r\n");
+        downloadFile(`smaforest-${currentRegionId}.csv`, csv, "text/csv;charset=utf-8;");
+        showToast("Laporan CSV berhasil diunduh.");
+      }
+
+      function exportJSON() {
+        const payload = {
+          generatedAt: new Date().toISOString(),
+          region: REGIONS[currentRegionId],
+          weather: latestWeather,
+          nodes: getVisibleNodes()
+        };
+        downloadFile(`smaforest-${currentRegionId}.json`, JSON.stringify(payload, null, 2), "application/json");
+        showToast("Snapshot JSON berhasil diunduh.");
+      }
+
+      function copySummaryText() {
+        const scoped = getVisibleNodes();
+        const siaga = scoped.filter(n => n.status === "siaga").map(n => n.id).join(", ") || "Tidak ada";
+        const text =
+          `Laporan SMAfoResT (${REGIONS[currentRegionId].name})\n` +
+          `Waktu: ${dateNowID()} ${timeNowWIB()}\n` +
+          `Cuaca Open-Meteo: Suhu ${fmtNum(latestWeather.temp, 1)}°C, Hujan ${fmtNum(latestWeather.rain, 1)} mm/hari, Kelembapan ${Math.round(latestWeather.hum || 0)}%\n` +
+          `Total Node: ${scoped.length} | Siaga: ${siaga}\n` +
+          `Catatan: Data simulasi sensor untuk prototipe.`;
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.style.position = "fixed";
+        ta.style.left = "-9999px";
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand("copy");
+          showToast("Ringkasan laporan disalin ke clipboard.");
+        } catch (e) {
+          showToast("Gagal menyalin teks secara otomatis.");
+        }
+        ta.remove();
+      }
+
+      document.getElementById("exportCsvBtn").addEventListener("click", exportCSV);
+      document.getElementById("quickDownloadBtn").addEventListener("click", exportCSV);
+      document.getElementById("exportJsonBtn").addEventListener("click", exportJSON);
+      document.getElementById("printPdfBtn").addEventListener("click", () => {
+        if (location.hash !== "#laporan") location.hash = "#laporan";
+        setTimeout(() => window.print(), 200);
+      });
+      document.getElementById("copyReportBtn").addEventListener("click", copySummaryText);
+
+      /* ============================
+         14. MODALS (NODE & SETTINGS)
+         ============================ */
+      const nodeModal = document.getElementById("nodeModal");
+      const settingsModal = document.getElementById("settingsModal");
+
+      window.__openNode = function (id) {
+        const n = NODES.find(x => x.id === id);
+        if (!n) return;
+        activeModalNodeId = id;
+        const r = REGIONS[n.reg];
+        document.getElementById("nodeModalTitle").textContent = `FIRE-SENSE ${n.id}`;
+        document.getElementById("nodeModalSub").textContent = `${r.name} · ${n.lat.toFixed(3)}, ${n.lon.toFixed(3)}`;
+        document.getElementById("nodeModalBadge").innerHTML = statusTag(n.status);
+        document.getElementById("nodeModalStats").innerHTML = n.status === "offline"
+          ? `<div class="ms-item"><small>Status</small><b>Offline</b></div><div class="ms-item"><small>Baterai</small><b>${n.bat}%</b></div>`
+          : `<div class="ms-item"><small>CO</small><b>${n.co} ppm</b></div>
+             <div class="ms-item"><small>CO₂</small><b>${n.co2} ppm</b></div>
+             <div class="ms-item"><small>H₂</small><b>${fmtNum(n.h2, 1)} ppm</b></div>
+             <div class="ms-item"><small>Suhu / Lembap</small><b>${fmtNum(n.temp, 1)}°C / ${Math.round(n.hum)}%</b></div>
+             <div class="ms-item"><small>Baterai Li-Ion</small><b>${n.bat}%</b></div>
+             <div class="ms-item"><small>Transmisi</small><b>LoRaWAN</b></div>`;
+        document.getElementById("nodeModalNote").textContent = n.status === "siaga"
+          ? "Nilai CO/suhu berada di atas ambang kewaspadaan. Disarankan verifikasi lapangan dan pantau citra satelit NASA VIIRS."
+          : n.status === "offline"
+          ? "Node tidak mengirim paket telemetri. Periksa tegangan panel surya dan jangkauan antena LoRa."
+          : "Seluruh pembacaan gas, suhu, dan kelembapan berada dalam rentang normal.";
+        nodeModal.classList.add("open");
+      };
+
+      function closeModal() {
+        nodeModal.classList.remove("open");
+        settingsModal.classList.remove("open");
+      }
+
+      document.getElementById("closeModalBtn").addEventListener("click", closeModal);
+      document.getElementById("closeModalBtn2").addEventListener("click", closeModal);
+      nodeModal.addEventListener("click", e => { if (e.target === nodeModal) closeModal(); });
+
+      document.getElementById("modalFocusBtn").addEventListener("click", () => {
+        const n = NODES.find(x => x.id === activeModalNodeId);
+        closeModal();
+        if (!n) return;
+        location.hash = "#peta";
+        setTimeout(() => {
+          allMaps.forEach(c => c.moveTo(n.lat, n.lon, 11, true));
+        }, 120);
+      });
+
+      const settingSimBtn = document.getElementById("settingSimBtn");
+      const settingAutoBtn = document.getElementById("settingAutoBtn");
+
+      function syncSettingButtons() {
+        settingSimBtn.textContent = liveTimer ? "Hentikan" : "Aktifkan";
+        settingAutoBtn.textContent = autoWeatherTimer ? "Aktif" : "Nonaktif";
+      }
+
+      document.getElementById("openSettingsBtn").addEventListener("click", () => {
+        syncSettingButtons();
+        settingsModal.classList.add("open");
+      });
+      document.getElementById("closeSettingsBtn").addEventListener("click", closeModal);
+      document.getElementById("closeSettingsBtn2").addEventListener("click", closeModal);
+      settingsModal.addEventListener("click", e => { if (e.target === settingsModal) closeModal(); });
+
+      document.getElementById("settingThemeBtn").addEventListener("click", () => themeToggle.click());
+      settingSimBtn.addEventListener("click", () => {
+        liveSimBtn.click();
+        syncSettingButtons();
+      });
+      settingAutoBtn.addEventListener("click", () => {
+        if (autoWeatherTimer) {
+          clearInterval(autoWeatherTimer);
+          autoWeatherTimer = null;
+          showToast("Auto-refresh cuaca dinonaktifkan.");
+        } else {
+          autoWeatherTimer = setInterval(() => fetchWeatherForRegion(currentRegionId), 300000);
+          showToast("Auto-refresh cuaca aktif setiap 5 menit.");
+        }
+        syncSettingButtons();
+      });
+      document.getElementById("settingResetBtn").addEventListener("click", () => {
+        if (liveTimer) liveSimBtn.click();
+        if (autoWeatherTimer) { clearInterval(autoWeatherTimer); autoWeatherTimer = null; }
+        applyTheme("light");
+        setRegion("nasional", false);
+        syncSettingButtons();
+        closeModal();
+        showToast("Preferensi dikembalikan ke pengaturan awal.");
+      });
+
+      window.addEventListener("keydown", e => { if (e.key === "Escape") closeModal(); });
+
+      /* ============================
+         15. HASH ROUTING & BOOT
+         ============================ */
+      const PAGES = ["ringkasan", "peta", "informasi", "tim", "laporan"];
+
+      function route() {
+        allMaps.forEach(c => c.stop());
+        let h = (location.hash || "#ringkasan").slice(1);
+        if (!PAGES.includes(h)) h = "ringkasan";
+
+        document.querySelectorAll("section.page").forEach(sec => {
+          sec.classList.toggle("on", sec.id === h);
+        });
+        navEl.querySelectorAll("a[data-p]").forEach(a => {
+          a.classList.toggle("on", a.dataset.p === h);
+        });
+        window.scrollTo({ top: 0, behavior: "auto" });
+
+        // Sinkronkan ukuran peta Leaflet & view tertunda saat halaman tampil
+        setTimeout(() => {
+          if (h === "ringkasan" && mapSummaryCtrl && !iframeActive) {
+            mapSummaryCtrl.reveal();
+          } else if (h === "peta" && mapMonitorCtrl) {
+            mapMonitorCtrl.reveal();
+          }
+          triggerPageReveals(h);
+          updateScrollProgress();
+        }, 60);
+      }
+
+      window.addEventListener("hashchange", route);
+
+      // Klik menu Peringatan langsung membuka halaman peta & menggulir ke banner peringatan
+      const navAlertLink = document.getElementById("navAlertLink");
+      if (navAlertLink) {
+        navAlertLink.addEventListener("click", () => {
+          setTimeout(() => {
+            const banner = document.getElementById("alertBanner");
+            if (banner) banner.scrollIntoView({ behavior: "smooth", block: "center" });
+          }, 120);
+        });
+      }
+
+      // Inisialisasi awal seluruh tampilan & ambil data cuaca real-time
+      function initApp() {
+        try {
+          renderIslandFilters();
+          renderParks();
+          renderActivities();
+          renderTable();
+          renderReport();
+          updateAllMetrics();
+          route();
+          triggerPageReveals();
+          updateScrollProgress();
+          fetchWeatherForRegion(currentRegionId);
+        } catch (err) {
+          console.error("Gagal menginisialisasi SMAfoResT:", err);
+          showToast("Terjadi kendala saat memuat sebagian komponen.");
+        }
+      }
+
+      if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", initApp);
+      } else {
+        initApp();
+      }
+    })();
+  </script>
+</body>
+</html>
